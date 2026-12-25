@@ -52,7 +52,7 @@ namespace PocketDesk
         public bool IconOpacityFromWallpaper { get { return iconOpacityFromWallpaper; } }
         public bool IconSnapEnabled { get { return State.IconSnap; } }
 
-        /// <summary>控制中心的「拖动图标时吸附对齐」开关：只影响之后的拖动，已经摆好的位置不会被打乱。</summary>
+        /// <summary>控制中心的「拖动时吸附对齐」开关：同时控制图标格子和分区靠边吸附；只影响之后的拖动，已经摆好的位置不会被打乱。</summary>
         public void SetIconSnap(bool enabled)
         {
             if (State.IconSnap == enabled) return;

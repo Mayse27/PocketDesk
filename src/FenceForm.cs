@@ -56,6 +56,10 @@ namespace PocketDesk
         private string dragIconName = null;
         private Rectangle dragIconStartRect = Rectangle.Empty;
         private Rectangle dragPreviewRect = Rectangle.Empty;
+        private string dragSwapName = null;
+        // 自家拖拽只在同进程的 DoDragDrop 嵌套消息循环里生效，不往剪贴板/拖动数据里塞私有格式。
+        private static int ownDragDepth;
+        private bool ownDragReturnSeen = false;
         private int dragGrabDX = 0, dragGrabDY = 0;
         private readonly List<HitRect> hits = new List<HitRect>();
         // 虚拟列表：只缓存并绘制当前页可见项，磁盘存在性检查按冷却期节流，悬停/拖动重绘不反复 stat
@@ -110,6 +114,22 @@ namespace PocketDesk
             DragOver += OnWndDragOver;
             DragLeave += OnWndDragLeave;
             DragDrop += OnWndDragDrop;
+
+            // 旧版留下的固定坐标（没有网格记录）或尺寸变了：按当前大小重排一次，后面的页也会自动补进来。
+            try
+            {
+                bool startupLayoutChanged = NormalizePinnedLayoutIfNeeded();
+                // 也修复旧版删除图标后没补齐留下的空洞；用户自己拖到空格留出的排布会带 IconLayoutCustom，不在这里动。
+                if (!startupLayoutChanged && Data.HasIconPositions && manager.IconSnapEnabled && !Data.Collapsed
+                    && !Data.IconLayoutCustom)
+                {
+                    List<string> startupVisible = VisibleItemNames();
+                    startupLayoutChanged = IconLayoutEngine.CompactAfterRemoval(Data, startupVisible,
+                        Math.Max(MinWidth, w), Math.Max(MinHeight, h), true, false);
+                }
+                if (startupLayoutChanged) manager.Save();
+            }
+            catch { }
         }
 
         protected override CreateParams CreateParams
@@ -187,7 +207,17 @@ namespace PocketDesk
             iconCache.Clear();
             visibleSignature = null;
             visibleCheckedAt = DateTime.MinValue;
-            if (Data.HasIconPositions && AssignMissingIconPositions()) manager.Save();
+            bool layoutChanged = false;
+            if (Data.HasIconPositions)
+            {
+                List<string> visible = VisibleItemNames();
+                // 吸附模式下的位置是紧凑网格：删掉、还回、拖出或回收图标后，后面的图标要立刻补位。
+                // 自由摆放（关闭吸附）保留用户手动放置的位置，不自动挪动。
+                layoutChanged = IconLayoutEngine.CompactAfterRemoval(Data, visible,
+                    Math.Max(MinWidth, w), Math.Max(MinHeight, h), manager.IconSnapEnabled, Data.Collapsed);
+                if (!layoutChanged) layoutChanged = AssignMissingIconPositions();
+            }
+            if (layoutChanged) manager.Save();
             Redraw();
         }
 
@@ -734,41 +764,14 @@ namespace PocketDesk
                 if (!Data.TryGetIconPosition(name, out pp, out px, out py)) continue;
                 if (pp != page) continue;
                 Rectangle cell = new Rectangle(px, py, CellW, CellH);
-                if (mode == DragMode.Item && name == dragIconName) cell = dragPreviewRect;
+                if (mode == DragMode.Item)
+                {
+                    if (name == dragIconName) cell = dragPreviewRect;
+                    else if (name == dragSwapName) cell = dragIconStartRect;
+                }
                 slots.Add(new HitRect { FileName = name, Rect = cell });
             }
             return slots;
-        }
-
-        /// <summary>吸附：优先落在最近的空格子；想要的位置被占了就找最近的另一个空格；全满就留在原格。</summary>
-        private Point SnapIconToFreeCell(string name, int rawX, int rawY, int pg)
-        {
-            List<string> visible = VisibleItemNames();
-            int cols = Math.Max(1, (w - 2 * PadX) / CellW);
-            int rows = GridRows(h, lastPageCount > 1);
-            int startX = GridLeft(w, cols);
-            int wantCol = (int)Math.Round((rawX - startX) / (double)CellW);
-            int wantRow = (int)Math.Round((rawY - GridTop) / (double)CellH);
-            wantCol = Math.Max(0, Math.Min(cols - 1, wantCol));
-            wantRow = Math.Max(0, Math.Min(rows - 1, wantRow));
-            int wantX = startX + wantCol * CellW, wantY = GridTop + wantRow * CellH;
-            if (!IsCellTaken(visible, name, pg, wantX, wantY)) return new Point(wantX, wantY);
-            int best = int.MaxValue; Point bestPt = new Point(wantX, wantY);
-            for (int r = 0; r < rows; r++)
-                for (int c = 0; c < cols; c++)
-                {
-                    int gx = startX + c * CellW, gy = GridTop + r * CellH;
-                    if (IsCellTaken(visible, name, pg, gx, gy)) continue;
-                    int dist = (gx - wantX) * (gx - wantX) + (gy - wantY) * (gy - wantY);
-                    if (dist < best) { best = dist; bestPt = new Point(gx, gy); }
-                }
-            if (best == int.MaxValue)
-            {
-                int op, ox, oy;
-                if (Data.TryGetIconPosition(name, out op, out ox, out oy)) return new Point(ox, oy);
-                return new Point(startX, GridTop);
-            }
-            return bestPt;
         }
 
         /// <summary>
@@ -1006,6 +1009,28 @@ namespace PocketDesk
                 int pg = i / total;
                 Data.SetIconPosition(visible[i], pg, startX + (k % cols) * CellW, GridTop + (k / cols) * CellH);
             }
+            Data.IconLayoutCols = cols;
+            Data.IconLayoutRows = rows;
+            Data.IconLayoutWidth = w;
+            Data.IconLayoutHeight = h;
+        }
+
+        /// <summary>
+        /// 吸附对齐时，分区尺寸/容量变了就按新网格重排固定的图标；尺寸没变或自由摆放模式不动已摆好的位置。
+        /// 旧版没有 IconLayoutCols/Rows，视为需要迁移一次。
+        /// </summary>
+        private bool NormalizePinnedLayoutIfNeeded()
+        {
+            if (Data == null || !Data.HasIconPositions || !manager.IconSnapEnabled) return false;
+            if (Data.Collapsed) return false;
+            List<string> visible = VisibleItemNames();
+            if (visible.Count == 0) return false;
+            int cw = Math.Max(MinWidth, w);
+            int ch = Math.Max(MinHeight, h);
+            if (!IconLayoutEngine.NeedsReflow(Data, cw, ch, visible.Count)) return false;
+            IconLayoutEngine.Reflow(Data, visible, cw, ch);
+            page = 0;
+            return true;
         }
 
         private void BeginItemDrag()
@@ -1018,6 +1043,7 @@ namespace PocketDesk
             dragIconName = name;
             dragIconStartRect = new Rectangle(px, py, CellW, CellH);
             dragPreviewRect = dragIconStartRect;
+            dragSwapName = null;
             dragGrabDX = Math.Max(0, Math.Min(CellW - 1, dragGrabDX));
             dragGrabDY = Math.Max(0, Math.Min(CellH - 1, dragGrabDY));
             mode = DragMode.Item;
@@ -1038,6 +1064,7 @@ namespace PocketDesk
                 pressItemIndex = -1;
                 hoverIndex = -1;
                 dragIconName = null;
+                dragSwapName = null;
                 Cursor = Cursors.Default;
                 Redraw();
                 BeginItemDragOutByName(name);
@@ -1050,12 +1077,17 @@ namespace PocketDesk
             rawX = Math.Max(2, Math.Min(maxX, rawX));
             rawY = Math.Max(GridTop, Math.Min(maxY, rawY));
             Point target;
-            if (manager.IconSnapEnabled) target = SnapIconToFreeCell(name, rawX, rawY, page);
-            else target = new Point(rawX, rawY);
+            string swapWith = null;
+            if (manager.IconSnapEnabled)
+                target = IconLayoutEngine.SnapToCell(Data, VisibleItemNames(), name, rawX, rawY, page, w, h, lastPageCount, out swapWith);
+            else
+                target = new Point(rawX, rawY);
             Rectangle nr = new Rectangle(target.X, target.Y, CellW, CellH);
-            if (nr != dragPreviewRect)
+            bool swapChanged = !string.Equals(swapWith, dragSwapName, StringComparison.OrdinalIgnoreCase);
+            if (nr != dragPreviewRect || swapChanged)
             {
                 dragPreviewRect = nr;
+                dragSwapName = swapWith;
                 Redraw();
             }
         }
@@ -1076,13 +1108,20 @@ namespace PocketDesk
 
             draggingOut = true;
             DragDropEffects effect = DragDropEffects.None;
+            ownDragReturnSeen = false;
             try
             {
-                DataObject data = new DataObject();
-                data.SetData(DataFormats.FileDrop, new string[] { src });
-                effect = DoDragDrop(data, DragDropEffects.Move | DragDropEffects.Copy);
+                using (BeginOwnDrag())
+                {
+                    try
+                    {
+                        DataObject data = new DataObject();
+                        data.SetData(DataFormats.FileDrop, new string[] { src });
+                        effect = DoDragDrop(data, DragDropEffects.Move | DragDropEffects.Copy);
+                    }
+                    catch { }
+                }
             }
-            catch { }
             finally
             {
                 draggingOut = false;
@@ -1092,11 +1131,12 @@ namespace PocketDesk
                 try
                 {
                     if (!PathUtil.ExistsPath(src)) manager.NotifyItemMovedOut(Data, name);
-                    else if (effect != DragDropEffects.None)
+                    else if (effect != DragDropEffects.None && !ownDragReturnSeen)
                     {
                         // 跨盘拖到桌面/资源管理器时，Windows 默认按「复制」办：目标已拿到文件，源还留着。
                         // 分区里拖出来对用户来说就是「拿走」，所以目标端成功后，把分区里的这份源删掉并撤掉条目。
-                        // 只有拖放真的被目标接受（effect 非 None）才删；拖到空白处取消、拖回本程序范围内都不会走到这里。
+                        // 只有拖放真的被外部目标接受（effect 非 None）才删。拖到自己窗口时 OnWndDragOver 返回 None，
+                        // 同时记下 ownDragReturnSeen 作为双保险：绝不在文件仍属于收纳区时永久删除原件。
                         PathUtil.DeletePath(src);
                         manager.NotifyItemMovedOut(Data, name);
                     }
@@ -1132,8 +1172,12 @@ namespace PocketDesk
                 int nx = startX + dx, ny = startY + dy;
                 nx = Math.Max(vs.Left - w + 120, Math.Min(vs.Right - 120, nx));
                 ny = Math.Max(vs.Top, Math.Min(vs.Bottom - TitleHeight, ny));
-                nx = SnapMoveX(nx, w, vs);
-                ny = SnapMoveY(ny, h, vs);
+                // 关掉「吸附对齐」时，分区移动也完全跟手，不再被屏幕边缘或其他分区吸住。
+                if (manager.IconSnapEnabled)
+                {
+                    nx = SnapMoveX(nx, w, vs);
+                    ny = SnapMoveY(ny, h, vs);
+                }
                 if (nx != x || ny != y)
                 {
                     x = nx; y = ny;
@@ -1196,15 +1240,29 @@ namespace PocketDesk
             {
                 string name = dragIconName;
                 Rectangle r = dragPreviewRect;
+                Rectangle oldSlot = dragIconStartRect;
+                string swapName = dragSwapName;
                 mode = DragMode.None;
                 Capture = false;
                 pressItemIndex = -1;
                 hoverIndex = -1;
                 dragIconName = null;
+                dragSwapName = null;
                 Cursor = Cursors.Default;
                 if (name != null)
                 {
                     Data.SetIconPosition(name, page, r.X, r.Y);
+                    if (!string.IsNullOrEmpty(swapName) && !string.Equals(swapName, name, StringComparison.OrdinalIgnoreCase))
+                        Data.SetIconPosition(swapName, page, oldSlot.X, oldSlot.Y);
+                    if (manager.IconSnapEnabled)
+                    {
+                        Data.IconLayoutCols = IconLayoutEngine.GridCols(w);
+                        Data.IconLayoutRows = IconLayoutEngine.RowsForItems(w, h, VisibleItemNames().Count);
+                        Data.IconLayoutWidth = w;
+                        Data.IconLayoutHeight = h;
+                        // 用户亲手拖到空位/换了顺序：这是有意摆放，保留空格，不在下次启动时擅自压紧。
+                        Data.IconLayoutCustom = true;
+                    }
                     manager.Save();
                 }
                 Redraw();
@@ -1217,6 +1275,7 @@ namespace PocketDesk
             if (changed)
             {
                 Data.X = x; Data.Y = y; Data.Width = w; Data.Height = h;
+                if (w != startW || h != startH) NormalizePinnedLayoutIfNeeded();
                 manager.Save();
             }
             Cursor = Cursors.Default;
@@ -1294,6 +1353,7 @@ namespace PocketDesk
                 Data.Collapsed = true;
             }
             page = 0;
+            if (expanding) NormalizePinnedLayoutIfNeeded();
             hoverIndex = -1;
             pressItemIndex = -1;
             hover = false;
@@ -1345,9 +1405,38 @@ namespace PocketDesk
         }
 
         // 文件拖到分区上
+        /// <summary>标记本进程的 DoDragDrop 正在进行。单实例程序里此时收到的拖动只可能来自自家分区。</summary>
+        internal static IDisposable BeginOwnDrag()
+        {
+            ownDragDepth++;
+            return new OwnDragScope();
+        }
+
+        private sealed class OwnDragScope : IDisposable
+        {
+            private bool disposed;
+            public void Dispose()
+            {
+                if (disposed) return;
+                disposed = true;
+                if (ownDragDepth > 0) ownDragDepth--;
+            }
+        }
+
+        /// <summary>自家的拖动在拖放期间一律返回 None，避免仍在收纳区的原件被误删；外部桌面拖动不受影响。</summary>
+        internal static bool IsOwnDrag(IDataObject data)
+        {
+            return data != null && ownDragDepth > 0;
+        }
+
         private void OnWndDragEnter(object sender, DragEventArgs e)
         {
-            if (e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop))
+            if (IsOwnDrag(e.Data))
+            {
+                ownDragReturnSeen = true;
+                e.Effect = DragDropEffects.None;
+            }
+            else if (e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop))
             {
                 e.Effect = DragDropEffects.Move;
                 if (!dragOver) { dragOver = true; hoverIndex = -1; Redraw(); }
@@ -1360,7 +1449,12 @@ namespace PocketDesk
 
         private void OnWndDragOver(object sender, DragEventArgs e)
         {
-            if (e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop))
+            if (IsOwnDrag(e.Data))
+            {
+                ownDragReturnSeen = true;
+                e.Effect = DragDropEffects.None;
+            }
+            else if (e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop))
                 e.Effect = DragDropEffects.Move;
             else
                 e.Effect = DragDropEffects.None;
@@ -1376,7 +1470,7 @@ namespace PocketDesk
             dragOver = false;
             try
             {
-                if (e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop))
+                if (!IsOwnDrag(e.Data) && e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop))
                 {
                     string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
                     if (files != null && files.Length > 0)
@@ -1563,7 +1657,7 @@ namespace PocketDesk
             lockItem.Click += delegate { Data.Locked = !Data.Locked; manager.ApplyStyleChange(Data); };
             m.Items.Add(lockItem);
 
-            ToolStripMenuItem snapItem = new ToolStripMenuItem("图标吸附对齐（跟桌面图标一样按格子对齐）");
+            ToolStripMenuItem snapItem = new ToolStripMenuItem("吸附对齐（图标按格子对齐，分区靠边吸附）");
             snapItem.Checked = manager.IconSnapEnabled;
             snapItem.Click += delegate { manager.SetIconSnap(!manager.IconSnapEnabled); };
             m.Items.Add(snapItem);

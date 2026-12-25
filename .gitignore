@@ -26,6 +26,7 @@ state.xml.*
 
 # Local development / debugging helpers (machine-specific)
 tools/
+backup/
 
 # IDE / editor
 .vs/
@@ -36,3 +37,5 @@ tools/
 *~
 .DS_Store
 Thumbs.db
+recovered/
+shots/

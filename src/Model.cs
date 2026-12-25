@@ -59,8 +59,16 @@ namespace PocketDesk
         public List<string> Items { get; set; }
         /// <summary>只复制进来、原件因权限仍留在原处的条目：每项为「收纳名|原始完整路径」。</summary>
         public List<string> CopiedItems { get; set; }
-        /// <summary>手动摆放过的图标位置：每项为「收纳名|页|分区内X|分区内Y」（X/Y 是 116×120 图标格的左上角）。</summary>
+        /// <summary>手动摆放过的图标位置：每项为「收纳名|页|分区内X|分区内Y」（X/Y 是 128×120 图标格的左上角）。</summary>
         public List<string> IconPositions { get; set; }
+        /// <summary>这些固定坐标是在多大的网格里排的（列数、行数）；尺寸导致的容量变化时用来触发一次自动重排。</summary>
+        public int IconLayoutCols { get; set; }
+        public int IconLayoutRows { get; set; }
+        /// <summary>排这份固定坐标时的分区像素尺寸；哪怕列数没变，宽高变了也要重新对齐格子。</summary>
+        public int IconLayoutWidth { get; set; }
+        public int IconLayoutHeight { get; set; }
+        /// <summary>用户手动拖到空格留下的自由排布；启动迁移时不主动压紧，删除/还回等收纳变化后仍按吸附规则补齐。</summary>
+        public bool IconLayoutCustom { get; set; }
 
         public FenceData()
         {
@@ -75,6 +83,11 @@ namespace PocketDesk
             Items = new List<string>();
             CopiedItems = new List<string>();
             IconPositions = new List<string>();
+            IconLayoutCols = 0;
+            IconLayoutRows = 0;
+            IconLayoutWidth = 0;
+            IconLayoutHeight = 0;
+            IconLayoutCustom = false;
         }
 
         [XmlIgnore]

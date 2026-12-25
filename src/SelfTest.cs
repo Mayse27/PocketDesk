@@ -279,6 +279,150 @@ namespace PocketDesk
                 Check(ref pass, ref fail, log, "图标位置和吸附开关写进 state.xml 再读回完全一致", xmlPos,
                     "page=" + rp + " x=" + rx + " y=" + ry + " snap=" + ps2.IconSnap);
 
+                // 满页内部换位：拖到已占用的格子不是弹回，也不是找别的空格，而是两个图标互换并保存。
+                FenceData swapData = new FenceData();
+                for (int si = 0; si < 6; si++) swapData.Items.Add("icon" + si + ".lnk");
+                IconLayoutEngine.Reflow(swapData, swapData.Items, 450, 374);
+                string swapWith;
+                Point targetC = IconLayoutEngine.SnapToCell(swapData, swapData.Items, "icon0.lnk", 300, 90, 0, 450, 374, 1, out swapWith);
+                bool swapDetected = targetC.X == 289 && targetC.Y == 44 && swapWith == "icon2.lnk";
+                int oldAx, oldAy;
+                swapData.TryGetIconPosition("icon0.lnk", out rp, out oldAx, out oldAy);
+                swapData.SetIconPosition("icon0.lnk", 0, targetC.X, targetC.Y);
+                if (swapWith != null) swapData.SetIconPosition(swapWith, 0, oldAx, oldAy);
+                bool bothSwapped = swapData.TryGetIconPosition("icon0.lnk", out rp, out rx, out ry) && rx == 289 && ry == 44
+                    && swapData.TryGetIconPosition("icon2.lnk", out rp, out rx, out ry) && rx == oldAx && ry == oldAy
+                    && swapData.TryGetIconPosition("icon3.lnk", out rp, out rx, out ry) && rx == 33 && ry == 164;
+                string selfSwap;
+                Point sameCell = IconLayoutEngine.SnapToCell(swapData, swapData.Items, "icon2.lnk", oldAx, oldAy, 0, 450, 374, 1, out selfSwap);
+                bool selfIgnored = sameCell.X == oldAx && sameCell.Y == oldAy && selfSwap == null;
+                XmlSerializer xsw = new XmlSerializer(typeof(FenceData));
+                FenceData swapBack;
+                using (MemoryStream mw = new MemoryStream())
+                {
+                    xsw.Serialize(mw, swapData);
+                    mw.Position = 0;
+                    swapBack = (FenceData)xsw.Deserialize(mw);
+                }
+                bool swapSaved = swapBack.TryGetIconPosition("icon0.lnk", out rp, out rx, out ry) && rx == 289 && ry == 44
+                    && swapBack.TryGetIconPosition("icon2.lnk", out rp, out rx, out ry) && rx == oldAx && ry == oldAy
+                    && swapBack.IconPositions.Count == 6 && swapBack.Items.Count == 6;
+                Check(ref pass, ref fail, log, "满页拖拽：拖到别的图标格子就互换位置，双方新位置写进 state.xml 再读回",
+                    swapDetected && bothSwapped && selfIgnored && swapSaved,
+                    "target=" + targetC.X + "," + targetC.Y + " swap=" + swapWith + " both=" + bothSwapped
+                    + " self=" + selfIgnored + " saved=" + swapSaved);
+
+                // 拖到空格仍是单纯移动；拖动时目标窗口看到 PocketDesk 私有格式，就不会把它当外部文件接收。
+                FenceData sparseData = new FenceData();
+                for (int si = 0; si < 5; si++) sparseData.Items.Add("sparse" + si + ".lnk");
+                IconLayoutEngine.Reflow(sparseData, sparseData.Items, 450, 374);
+                string sparseSwap;
+                Point emptyTarget = IconLayoutEngine.SnapToCell(sparseData, sparseData.Items, "sparse0.lnk", 300, 250, 0, 450, 374, 1, out sparseSwap);
+                DataObject externalDrag = new DataObject();
+                externalDrag.SetData(DataFormats.FileDrop, new string[] { @"C:\Users\Mayse\Desktop\sample.lnk" });
+                bool externalBefore = !FenceForm.IsOwnDrag(externalDrag);
+                bool ownDuring = false;
+                using (FenceForm.BeginOwnDrag()) ownDuring = FenceForm.IsOwnDrag(externalDrag);
+                bool externalAfter = !FenceForm.IsOwnDrag(externalDrag);
+                bool dragKinds = emptyTarget.X == 289 && emptyTarget.Y == 164 && sparseSwap == null
+                    && ownDuring && externalBefore && externalAfter;
+                Check(ref pass, ref fail, log, "吸附到空格只移动不交换；自家拖动仅在同进程拖放期间识别，结束后恢复接收外部桌面拖动",
+                    dragKinds, "emptyTarget=" + emptyTarget.X + "," + emptyTarget.Y + " swap=" + sparseSwap
+                    + " during=" + ownDuring + " before=" + externalBefore + " after=" + externalAfter);
+
+                // 删除/拖出/还回/回收之后：吸附模式下剩下的图标自动向前补齐，页数跟着减少；自由摆放和折叠状态不动。
+                FenceData compactData = new FenceData();
+                for (int ci = 0; ci < 9; ci++) compactData.Items.Add("keep" + ci + ".lnk");
+                IconLayoutEngine.Reflow(compactData, compactData.Items, 415, 374);
+                string removedName = "keep1.lnk";
+                compactData.Items.Remove(removedName);
+                compactData.RemoveIconPosition(removedName);
+                bool compacted = IconLayoutEngine.CompactAfterRemoval(compactData, compactData.Items, 415, 374, true, false);
+                bool compactLayoutOk = compacted && compactData.IconPositions.Count == 8;
+                string[] expectedCompact = { "keep0.lnk", "keep2.lnk", "keep3.lnk", "keep4.lnk", "keep5.lnk", "keep6.lnk", "keep7.lnk", "keep8.lnk" };
+                for (int ci = 0; ci < expectedCompact.Length && compactLayoutOk; ci++)
+                {
+                    int ck = ci % 6;
+                    int epg = ci / 6;
+                    int cpx, cpy;
+                    if (!compactData.TryGetIconPosition(expectedCompact[ci], out rp, out cpx, out cpy)
+                        || rp != epg || cpx != 15 + (ck % 3) * 128 || cpy != 44 + (ck / 3) * 120)
+                        compactLayoutOk = false;
+                }
+                int gonePage = 0, goneX = 0, goneY = 0;
+                bool gapGone = !compactData.TryGetIconPosition(removedName, out gonePage, out goneX, out goneY)
+                    && compactData.IconLayoutCols == 3 && compactData.IconLayoutRows == 2 && compactData.IconPositions.Count == 8;
+                FenceData noSnap = new FenceData();
+                for (int ci = 0; ci < 6; ci++) noSnap.Items.Add("free" + ci + ".lnk");
+                IconLayoutEngine.Reflow(noSnap, noSnap.Items, 415, 374);
+                noSnap.Items.Remove("free1.lnk");
+                noSnap.RemoveIconPosition("free1.lnk");
+                int freePage, freeX, freeY;
+                bool freeKept = noSnap.TryGetIconPosition("free3.lnk", out freePage, out freeX, out freeY)
+                    && freePage == 0 && freeX == 15 && freeY == 164;
+                noSnap.IconLayoutCustom = true;
+                bool freeUntouched = !IconLayoutEngine.CompactAfterRemoval(noSnap, noSnap.Items, 415, 374, false, false)
+                    && freeKept && noSnap.IconLayoutCustom;
+                bool compactResetCustom = !compactData.IconLayoutCustom;
+                bool canonicalAgain = !IconLayoutEngine.CompactAfterRemoval(compactData, compactData.Items, 415, 374, true, false);
+                Check(ref pass, ref fail, log, "删除/拖出后的自动补位：9 个图标删掉第 2 个，其余 8 个自动收紧为两页（第二页 2 个）并清掉旧位置；关闭吸附时不挪动自由摆放",
+                    compactLayoutOk && gapGone && freeUntouched && compactResetCustom && canonicalAgain,
+                    "compacted=" + compacted + " layout=" + compactLayoutOk + " gapGone=" + gapGone + " free=" + freeUntouched + " reset=" + compactResetCustom + " stable=" + canonicalAgain);
+
+                // 拉大分区后，原来在最小尺寸下被固定成「每个图标单独一页」的布局要自动补回到新网格。
+                FenceData growData = new FenceData();
+                for (int gi = 0; gi < 12; gi++)
+                {
+                    string gn = "icon" + gi.ToString("00") + ".lnk";
+                    growData.Items.Add(gn);
+                    growData.SetIconPosition(gn, gi, 16, 44); // 160×170 时 cols=1 rows=1，每个图标一页
+                }
+                bool legacyNeedsReflow = IconLayoutEngine.NeedsReflow(growData, 391, 340, growData.Items.Count);
+                IconLayoutEngine.Reflow(growData, growData.Items, 391, 340);
+                bool growLayoutOk = growData.IconLayoutCols == 2 && growData.IconLayoutRows == 2
+                    && growData.IconLayoutWidth == 391 && growData.IconLayoutHeight == 340 && growData.IconPositions.Count == 12;
+                for (int gi = 0; gi < 12 && growLayoutOk; gi++)
+                {
+                    int epg = gi / 4;
+                    int ek = gi % 4;
+                    int ex = 67 + (ek % 2) * 128;
+                    int ey = 44 + (ek / 2) * 120;
+                    int ap, ax, ay;
+                    if (!growData.TryGetIconPosition(growData.Items[gi], out ap, out ax, out ay)
+                        || ap != epg || ax != ex || ay != ey)
+                        growLayoutOk = false;
+                }
+                bool growStable = !IconLayoutEngine.NeedsReflow(growData, 391, 340, growData.Items.Count);
+                bool widthTweakDetected = IconLayoutEngine.NeedsReflow(growData, 400, 340, growData.Items.Count);
+                Check(ref pass, ref fail, log, "拉大分区后固定位置的图标按新容量自动补位：12 个图标由 12 页排回 3 页（每页 4 个）",
+                    legacyNeedsReflow && growLayoutOk && growStable && widthTweakDetected,
+                    "cols=" + growData.IconLayoutCols + " rows=" + growData.IconLayoutRows + " size=" + growData.IconLayoutWidth + "x" + growData.IconLayoutHeight + " pages=" + (growData.IconPositions.Count > 0 ? 3 : 0)
+                    + " ok=" + growLayoutOk + " stable=" + growStable + " widthTweak=" + widthTweakDetected);
+
+                XmlSerializer xsg = new XmlSerializer(typeof(FenceData));
+                FenceData growBack;
+                using (MemoryStream mg = new MemoryStream())
+                {
+                    xsg.Serialize(mg, growData);
+                    mg.Position = 0;
+                    growBack = (FenceData)xsg.Deserialize(mg);
+                }
+                bool growSaved = growBack.IconLayoutCols == 2 && growBack.IconLayoutRows == 2
+                    && growBack.IconLayoutWidth == 391 && growBack.IconLayoutHeight == 340
+                    && growBack.IconPositions.Count == 12 && growBack.Items.Count == 12;
+                IconLayoutEngine.Reflow(growBack, growBack.Items, 160, 170);
+                bool shrinkOk = growBack.IconLayoutCols == 1 && growBack.IconLayoutRows == 1
+                    && growBack.IconLayoutWidth == 160 && growBack.IconLayoutHeight == 170 && growBack.IconPositions.Count == 12;
+                for (int gi = 0; gi < 12 && shrinkOk; gi++)
+                {
+                    int ap, ax, ay;
+                    if (!growBack.TryGetIconPosition(growBack.Items[gi], out ap, out ax, out ay)
+                        || ap != gi || ax != 16 || ay != 44)
+                        shrinkOk = false;
+                }
+                Check(ref pass, ref fail, log, "重排后的网格记录能写进 state.xml 再读回；再缩回最小尺寸时 12 个图标顺延回 12 页且不重叠",
+                    growSaved && shrinkOk, "saved=" + growSaved + " shrink=" + shrinkOk);
+
                 // 27) 保存时维护 .bak 好备份
                 bool bakExists = File.Exists(Path.Combine(dataDir, "state.xml.bak"));
                 Check(ref pass, ref fail, log, "保存配置时保留上一份 state.xml.bak", bakExists, "");

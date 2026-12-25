@@ -28,7 +28,7 @@ namespace PocketDesk
         public RulesForm(FenceManager mgr)
         {
             manager = mgr;
-            Text = "分类规则 · 自定义桌面归类";
+            Text = "自动分类规则 · 自定义桌面归类";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -38,7 +38,7 @@ namespace PocketDesk
             Font = Ui.Font(14f);
 
             lblTip = new Label();
-            lblTip.Text = "规则表默认是空的，程序不会定时扫桌面。配好规则后，点下面的「开始自动分类」才按规则跑一轮。";
+            lblTip.Text = "「自动分类」规则表默认是空的，也不会在后台定时扫描；配好规则后，点下面的「开始自动分类」才会按规则跑一轮。";
             lblTip.Location = new Point(24, 18);
             lblTip.Size = new Size(672, 34);
             lblTip.ForeColor = Ui.SubInk;

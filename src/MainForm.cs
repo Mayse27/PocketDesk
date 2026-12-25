@@ -100,7 +100,7 @@ namespace PocketDesk
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
-            ClientSize = new Size(700, 916);
+            ClientSize = new Size(700, 942);
             BackColor = Color.FromArgb(246, 249, 252);
             Font = Ui.Font(15f);
             ShowInTaskbar = true;
@@ -252,16 +252,16 @@ namespace PocketDesk
             };
             Controls.Add(btnDelete);
 
-            btnRules = MakeButton("分类规则…", 344, 540, 152, 36, false);
+            btnRules = MakeButton("自动分类规则…", 344, 540, 160, 36, false);
             btnRules.Click += delegate { new RulesForm(manager).ShowDialog(this); };
             Controls.Add(btnRules);
 
-            btnRunClassify = MakeButton("立即分类一次", 508, 540, 168, 36, false);
+            btnRunClassify = MakeButton("立即自动分类", 516, 540, 160, 36, false);
             btnRunClassify.Click += delegate
             {
                 if (manager.State.Rules == null || manager.State.Rules.Count == 0)
                 {
-                    MessageBox.Show("规则表还是空的，先点「分类规则…」自己添几条吧。", "PocketDesk");
+                    MessageBox.Show("自动分类规则表还是空的，先点左边的「自动分类规则…」添几条，再回来点「立即自动分类」。", "PocketDesk");
                     return;
                 }
                 List<string> log = new List<string>();
@@ -270,6 +270,8 @@ namespace PocketDesk
                     "分类结果", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
             Controls.Add(btnRunClassify);
+            Label lblClassifyHint = MakeLabel("自动分类：按规则收桌面文件，点一次跑一轮", 344, 580, 12.5f, Ui.Accent, true);
+            Controls.Add(lblClassifyHint);
 
             lblIcon = MakeLabel("图标透明度", 24, 606, 14.5f, Ui.Ink, false);
             Controls.Add(lblIcon);
@@ -312,7 +314,7 @@ namespace PocketDesk
             Controls.Add(lblHelp);
 
             chkSnap = new CheckBox();
-            chkSnap.Text = "拖动图标时吸附对齐（跟桌面图标一样按格子对齐；关掉后可以自由摆放）";
+            chkSnap.Text = "拖动时吸附对齐（图标按格子对齐，分区靠边吸附；关掉后图标和分区都能自由摆放）";
             chkSnap.AutoSize = true;
             chkSnap.Location = new Point(24, 744);
             chkSnap.Font = Ui.Font(14f);
@@ -326,7 +328,7 @@ namespace PocketDesk
             Controls.Add(chkSnap);
 
             chkAutoStart = new CheckBox();
-            chkAutoStart.Text = "开机自动启动（登录后自动出现分区）";
+            chkAutoStart.Text = "开机自动启动（登录后自动显示分区）";
             chkAutoStart.AutoSize = true;
             chkAutoStart.Location = new Point(24, 788);
             chkAutoStart.Font = Ui.Font(14f);
@@ -338,6 +340,9 @@ namespace PocketDesk
             };
             Controls.Add(chkAutoStart);
 
+            Label lblAutoStartHint = MakeLabel("取消后开机不会自动显示分区，要手动打开 PocketDesk；收纳的文件和设置都还在。", 24, 818, 12.5f, Ui.SubInk, false);
+            Controls.Add(lblAutoStartHint);
+
             btnTray = MakeButton("隐藏窗口", 470, 780, 106, 36, false);
             btnTray.Click += delegate { HideToTray(); };
             Controls.Add(btnTray);
@@ -346,7 +351,7 @@ namespace PocketDesk
             btnQuit.Click += delegate { QuitApplication(); };
             Controls.Add(btnQuit);
 
-            btnUninstall = MakeButton("还原所有分区到桌面并退出（卸载前用）", 24, 830, 652, 36, false);
+            btnUninstall = MakeButton("还原所有分区到桌面并退出（卸载前用）", 24, 850, 652, 36, false);
             btnUninstall.Click += delegate
             {
                 int total = 0;
@@ -364,7 +369,7 @@ namespace PocketDesk
             lblNoSel.Visible = false;
             Controls.Add(lblNoSel);
 
-            lblIconSync = MakeLabel("", 24, 878, 12.5f, Ui.SubInk, false);
+            lblIconSync = MakeLabel("", 24, 896, 12.5f, Ui.SubInk, false);
             Controls.Add(lblIconSync);
         }
 
