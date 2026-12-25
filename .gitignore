@@ -1,0 +1,38 @@
+# Build output
+bin/
+obj/
+*.exe
+*.pdb
+*.rsp
+*.dll
+
+# Runtime data (real user files live here — never commit)
+PocketDesk Data/
+data/
+storage/
+
+# Release packages and local archives
+*.zip
+*.7z
+*.rar
+
+# Logs and test artifacts
+*.log
+selftest*.txt
+test-*/
+*.bak
+state.xml
+state.xml.*
+
+# Local development / debugging helpers (machine-specific)
+tools/
+
+# IDE / editor
+.vs/
+.vscode/
+*.user
+*.suo
+*.swp
+*~
+.DS_Store
+Thumbs.db
