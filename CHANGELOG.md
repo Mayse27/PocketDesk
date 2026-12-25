@@ -2,6 +2,15 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.2] - 2026-12-26
+
+### 新增
+- **兼容隐藏桌面图标（Lume、Fences 等）**：Lume 双击桌面空白手动隐藏图标或自动隐藏时，PocketDesk 分区同步隐藏，桌面图标恢复时分区自动恢复并保持在桌面层；控制中心保持可见。实现只读观察 Explorer 桌面列表 `SysListView32` 的可见性，不改动 Lume 的配置、文件或进程。
+- **移除常驻轮询**：删除原来的 200ms 定时轮询；图标联动改为只订阅 Explorer 的 `EVENT_OBJECT_SHOW / EVENT_OBJECT_HIDE` 事件，启动时读一次状态，空闲时不产生回调。Win+D 前台事件也改为事件触发，仅在桌面成为前台后延时 180ms 做一次层序修正（一次性，不是轮询）。
+
+### 质量
+- 无界面自测 44 项全部通过；实机模拟 Lume 相同切换后，5 个分区全部隐藏并全部恢复，控制中心始终保持可见；纯事件钩子下 Win+D 后分区仍在 Program Manager 之上并可见。
+
 ## [1.0.1] - 2026-12-25
 
 ### 修复
@@ -37,3 +46,4 @@
 
 [1.0.0]: https://github.com/Mayse27/PocketDesk/releases/tag/v1.0.0
 [1.0.1]: https://github.com/Mayse27/PocketDesk/releases/tag/v1.0.1
+[1.0.2]: https://github.com/Mayse27/PocketDesk/releases/tag/v1.0.2

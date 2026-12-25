@@ -40,8 +40,14 @@ namespace PocketDesk
 
         private Native.WinEventDelegate desktopGuardProc;
         private IntPtr desktopGuardHook = IntPtr.Zero;
-        private System.Windows.Forms.Timer desktopGuardTimer;
-        private IntPtr lastForeground = IntPtr.Zero;
+        private System.Windows.Forms.Timer desktopSettleTimer;
+        private Native.WinEventDelegate desktopIconProc;
+        private IntPtr desktopIconHook = IntPtr.Zero;
+        private uint desktopIconHookPid = 0;
+        private IntPtr desktopIconsList = IntPtr.Zero;
+        private readonly HashSet<string> fencesHiddenByDesktopIcons = new HashSet<string>();
+        private bool desktopIconsHidden = false;
+        private bool desktopIconsStateKnown = false;
         private int iconOpacity = IconOpacitySync.FullOpacity;
         private string iconOpacityStatus = "图标透明度：还没从 Wallpaper Engine 同步过。";
         private bool iconOpacityFromWallpaper = false;
@@ -371,6 +377,11 @@ namespace PocketDesk
                 FenceForm f = new FenceForm(data, this);
                 Windows[data.Id] = f;
                 f.Show();
+                if (desktopIconsStateKnown && desktopIconsHidden)
+                {
+                    f.Hide();
+                    fencesHiddenByDesktopIcons.Add(data.Id);
+                }
             }
             StartDesktopGuard();
             SyncIconOpacityAtStartup();
@@ -380,41 +391,142 @@ namespace PocketDesk
 
         private void StartDesktopGuard()
         {
-            if (Headless || desktopGuardHook != IntPtr.Zero) return;
-            desktopGuardProc = new Native.WinEventDelegate(OnForegroundChanged);
-            desktopGuardHook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
-                IntPtr.Zero, desktopGuardProc, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
-            // 钩子偶尔会漏（或安装失败），再用一个 200ms 的轻量轮询看前台变化兜底
-            desktopGuardTimer = new System.Windows.Forms.Timer();
-            desktopGuardTimer.Interval = 200;
-            desktopGuardTimer.Tick += OnDesktopGuardTick;
-            desktopGuardTimer.Start();
+            if (Headless) return;
+            if (desktopGuardHook == IntPtr.Zero)
+            {
+                desktopGuardProc = new Native.WinEventDelegate(OnForegroundChanged);
+                desktopGuardHook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
+                    IntPtr.Zero, desktopGuardProc, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
+            }
+            if (desktopSettleTimer == null)
+            {
+                // 不是轮询：只在收到「桌面变成前台」事件后启动一次，修正 Win+D 动画结束后的最终层序。
+                desktopSettleTimer = new System.Windows.Forms.Timer();
+                desktopSettleTimer.Interval = 180;
+                desktopSettleTimer.Tick += OnDesktopSettleTick;
+            }
+            EnsureDesktopIconHook();
+            SyncDesktopIconsVisibility();
         }
 
-        private void OnDesktopGuardTick(object sender, EventArgs e)
+        private void OnDesktopSettleTick(object sender, EventArgs e)
+        {
+            if (desktopSettleTimer != null) desktopSettleTimer.Stop();
+            IntPtr fg = Native.GetForegroundWindow();
+            if (Native.IsDesktopShellWindow(fg)) PutFencesAboveDesktop(fg);
+        }
+
+        /// <summary>只订阅 Explorer 自己的窗口显示/隐藏事件；空闲时回调为零，不再定时轮询。</summary>
+        private void EnsureDesktopIconHook()
         {
             if (Headless) return;
-            IntPtr fg = Native.GetForegroundWindow();
-            if (Native.IsDesktopShellWindow(fg))
+            IntPtr shell = Native.GetShellWindow();
+            uint pid = 0;
+            if (shell != IntPtr.Zero) Native.GetWindowThreadProcessId(shell, out pid);
+            if (pid == 0) return;
+            if (desktopIconHook != IntPtr.Zero && desktopIconHookPid == pid) return;
+            if (desktopIconHook != IntPtr.Zero)
             {
-                PutFencesAboveDesktop(fg);
+                try { Native.UnhookWinEvent(desktopIconHook); } catch { }
+                desktopIconHook = IntPtr.Zero;
+            }
+            desktopIconsList = Native.FindDesktopIconsList();
+            if (desktopIconProc == null) desktopIconProc = new Native.WinEventDelegate(OnDesktopIconWindowEvent);
+            desktopIconHook = Native.SetWinEventHook(Native.EVENT_OBJECT_SHOW, Native.EVENT_OBJECT_HIDE,
+                IntPtr.Zero, desktopIconProc, pid, 0, Native.WINEVENT_OUTOFCONTEXT);
+            desktopIconHookPid = pid;
+        }
+
+        /// <summary>桌面图标列表显示/隐藏时由系统回调；其它窗口的事件不处理。</summary>
+        private void OnDesktopIconWindowEvent(IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+            int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
+        {
+            if (eventType != Native.EVENT_OBJECT_SHOW && eventType != Native.EVENT_OBJECT_HIDE) return;
+            if (hwnd == IntPtr.Zero) return;
+            if (desktopIconsList == IntPtr.Zero || !Native.IsWindow(desktopIconsList))
+                desktopIconsList = Native.FindDesktopIconsList();
+            if (hwnd != desktopIconsList) return;
+            SyncDesktopIconsVisibility();
+        }
+
+        /// <summary>
+        /// 通用联动：Lume、Fences 等工具双击隐藏桌面图标，最后都是切换 Explorer 的 SysListView32 可见性。
+        /// 只在启动时、桌面图标列表显示/隐藏事件到达时读取状态；空闲不轮询。
+        /// 这里只观察、不改桌面；图标被隐藏时一起藏起分区，恢复时把「被我们藏起的分区」重新显示。
+        /// 找不到图标列表（比如 Explorer 正在重启）时保持现状，不误判成隐藏。
+        /// </summary>
+        private void SyncDesktopIconsVisibility()
+        {
+            IntPtr list = desktopIconsList;
+            if (list == IntPtr.Zero || !Native.IsWindow(list))
+            {
+                list = Native.FindDesktopIconsList();
+                desktopIconsList = list;
+            }
+            if (list == IntPtr.Zero) return;
+            bool hidden = !Native.IsWindowVisible(list);
+            if (desktopIconsStateKnown && hidden == desktopIconsHidden) return;
+            desktopIconsStateKnown = true;
+            desktopIconsHidden = hidden;
+            if (hidden) HideFencesForHiddenDesktopIcons();
+            else RestoreFencesAfterDesktopIcons();
+        }
+
+        private void HideFencesForHiddenDesktopIcons()
+        {
+            foreach (FenceForm f in Windows.Values)
+            {
+                try
+                {
+                    if (f == null || f.IsDisposed || !f.Visible) continue;
+                    f.Hide();
+                    fencesHiddenByDesktopIcons.Add(f.Data.Id);
+                }
+                catch { }
+            }
+        }
+
+        private void RestoreFencesAfterDesktopIcons()
+        {
+            foreach (string id in new List<string>(fencesHiddenByDesktopIcons))
+            {
+                fencesHiddenByDesktopIcons.Remove(id);
+                FenceForm f;
+                if (!Windows.TryGetValue(id, out f) || f == null || f.IsDisposed) continue;
+                try
+                {
+                    if (!f.Visible) f.Show();
+                    f.SettleAboveDesktop(IntPtr.Zero);
+                    f.Redraw();
+                }
+                catch { }
             }
         }
 
         private void StopDesktopGuard()
         {
-            if (desktopGuardTimer != null)
+            if (desktopSettleTimer != null)
             {
-                try { desktopGuardTimer.Stop(); desktopGuardTimer.Dispose(); } catch { }
-                desktopGuardTimer = null;
+                try { desktopSettleTimer.Stop(); desktopSettleTimer.Dispose(); } catch { }
+                desktopSettleTimer = null;
             }
             if (desktopGuardHook != IntPtr.Zero)
             {
                 try { Native.UnhookWinEvent(desktopGuardHook); } catch { }
                 desktopGuardHook = IntPtr.Zero;
             }
+            if (desktopIconHook != IntPtr.Zero)
+            {
+                try { Native.UnhookWinEvent(desktopIconHook); } catch { }
+                desktopIconHook = IntPtr.Zero;
+            }
             desktopGuardProc = null;
-            lastForeground = IntPtr.Zero;
+            desktopIconProc = null;
+            desktopIconHookPid = 0;
+            desktopIconsList = IntPtr.Zero;
+            fencesHiddenByDesktopIcons.Clear();
+            desktopIconsStateKnown = false;
+            desktopIconsHidden = false;
         }
 
         // ───────────────────────── 图标不透明度：只读一次，不轮询 ─────────────────────────
@@ -507,9 +619,16 @@ namespace PocketDesk
             int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
         {
             if (eventType != Native.EVENT_SYSTEM_FOREGROUND || idObject != 0 || idChild != 0) return;
+            // Explorer 重启后进程号会变：换绑图标事件，并顺手核对一次当前可见性。
+            EnsureDesktopIconHook();
+            SyncDesktopIconsVisibility();
             if (!Native.IsDesktopShellWindow(hwnd)) return;
-            lastForeground = hwnd;
             PutFencesAboveDesktop(hwnd);
+            if (desktopSettleTimer != null)
+            {
+                desktopSettleTimer.Stop(); // 收到新事件先重置；只保留最后一次的时刻
+                desktopSettleTimer.Start();
+            }
         }
 
         /// <summary>Progman 被抬到最上面（比如按了 Win+D）后，把所有显示中的分区重新放回它上面。</summary>
@@ -558,6 +677,11 @@ namespace PocketDesk
             FenceForm f = new FenceForm(d, this);
             Windows[d.Id] = f;
             f.Show();
+            if (desktopIconsStateKnown && desktopIconsHidden)
+            {
+                f.Hide();
+                fencesHiddenByDesktopIcons.Add(d.Id);
+            }
             Save();
             RaiseChanged();
             return d;

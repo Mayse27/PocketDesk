@@ -1,7 +1,7 @@
 # PocketDesk · 口袋桌面
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.1-2ea44f.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.2-2ea44f.svg)](CHANGELOG.md)
 
 轻量的 Windows 桌面图标分区工具：在桌面上拖一个框，就得到一块半透明分区；把桌面图标拖进去，分区替你收着。
 
@@ -16,8 +16,8 @@
 
 <img src="docs/demo/control-center.png" width="380" alt="PocketDesk 口袋桌面控制中心实机截图">
 
-- **下载**：见 [Releases](https://github.com/Mayse27/PocketDesk/releases/latest)（`PocketDesk-v1.0.1.zip`，解压后用）
-- **当前版本**：`1.0.1`（见 [VERSION](VERSION) 与 [CHANGELOG.md](CHANGELOG.md)）
+- **下载**：见 [Releases](https://github.com/Mayse27/PocketDesk/releases/latest)（`PocketDesk-v1.0.2.zip`，解压后用）
+- **当前版本**：`1.0.2`（见 [VERSION](VERSION) 与 [CHANGELOG.md](CHANGELOG.md)）
 - **许可**：[MIT](LICENSE)
 
 > 运行时：Windows + .NET Framework 4.x（系统自带，无需另外安装）。本项目是一个纯 C# WinForms 程序，使用系统自带的 `csc.exe` 编译。
@@ -31,6 +31,7 @@
 - **收起 / 展开**：双击标题栏收成一条标题栏，再双击或右键「展开分区」恢复；收起时右侧显示图标数量。
 - **标题**：右键「重命名分区…」或控制中心里改；留空或只打空格就是不显示标题。
 - **外观**：8 套背景色（石墨、深海、樱花、雾蓝、薄荷、暮紫、暖棕、午夜）；背景透明度 0–100%。调到 **100%** 时底板、标题栏、边框、空状态提示全部隐去，只留下图标和名字（分区仍可正常点击、拖动）。
+- **隐藏桌面图标联动（事件驱动，无常驻轮询）**：在 [Lume](https://github.com/HloongDev/Lumedesktop) 里双击桌面空白隐藏图标（或开启自动隐藏）时，所有 PocketDesk 分区会跟着隐藏；图标恢复显示时，分区也自动恢复并留在桌面层。Fences 或其它同样通过隐藏桌面图标列表来收起图标的软件，也走这一通用联动。控制中心不受影响。PocketDesk 只在启动时以及 Explorer 的窗口显示/隐藏事件到达时观察桌面图标列表的可见性，不修改 Lume 的配置或文件；实机验证了 5 个分区隐藏→恢复、控制中心保持可见，以及 Win+D 后分区仍可见。
 
 ### 图标收纳
 - **拖进分区**：从桌面或资源管理器把文件、快捷方式、文件夹拖进分区，它们会被**移动到分区的收纳目录**，分区显示图标和名字。外部拖动始终可以接收；PocketDesk 分区之间的自家拖动会被单独识别，不会被当成外部投放而误删仍在收纳区里的原件。
@@ -69,7 +70,7 @@
 
 ## 下载与安装
 
-1. 到 [Releases](https://github.com/Mayse27/PocketDesk/releases/latest) 下载 `PocketDesk-v1.0.1.zip` 并解压到普通目录（例如 `D:\Apps\PocketDesk\`）。
+1. 到 [Releases](https://github.com/Mayse27/PocketDesk/releases/latest) 下载 `PocketDesk-v1.0.2.zip` 并解压到普通目录（例如 `D:\Apps\PocketDesk\`）。
 2. 双击 `PocketDesk.exe` 打开控制中心；在桌面按 `Ctrl+Alt+N` 或点「画一个新分区」开始使用。
 3. 需要开机常驻时在控制中心勾选「开机自动启动」，或自行在 `Shell:startup` 放快捷方式并把参数设为 `--tray`（静默启动别名，不创建托盘图标）。
 
@@ -95,7 +96,7 @@ src\
   NativeText.cs        图标标题：系统 IconFont + ClearType + 阴影
   Native.cs            Win32 P/Invoke
   Ui.cs                共用字体、配色、圆角绘制
-  AssemblyInfo.cs      版本信息（1.0.1.0）
+  AssemblyInfo.cs      版本信息（1.0.2.0）
   SelfTest.cs          无界面自测（44 项）
   IconLayout.cs        固定图标网格重排、删除后补位、吸附换位
 build.ps1              使用系统 csc.exe 编译
@@ -130,7 +131,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 
 ## 版本与发布
 
-- 版本号同时记录在 `VERSION`、`src\AssemblyInfo.cs`（程序集/文件版本 `1.0.1.0`）、`CHANGELOG.md`、Git tag（`v1.0.1`）和 GitHub Release。
+- 版本号同时记录在 `VERSION`、`src\AssemblyInfo.cs`（程序集/文件版本 `1.0.2.0`）、`CHANGELOG.md`、Git tag（`v1.0.2`）和 GitHub Release。
 - 发行包不包含运行时数据，只包含程序、源码、构建脚本与文档。
 
 ## 许可

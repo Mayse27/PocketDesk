@@ -165,6 +165,8 @@ namespace PocketDesk
 
         // ── Win+D / Show Desktop：把分区放回桌面层（Progman 之上、普通窗口之下）
         public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+        public const uint EVENT_OBJECT_SHOW = 0x8002;
+        public const uint EVENT_OBJECT_HIDE = 0x8003;
         public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
         public delegate void WinEventDelegate(IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
             int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
@@ -234,6 +236,53 @@ namespace PocketDesk
             if (h == IntPtr.Zero) return false;
             long ex = GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
             return (ex & WS_EX_TOPMOST) != 0;
+        }
+
+        // ── Lume「双击桌面隐藏图标」兼容：观察 Explorer 的桌面图标列表是否可见 ──
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern IntPtr FindWindowEx(IntPtr hWndParent, IntPtr hWndChildAfter, string lpszClass, string lpszWindow);
+
+        [DllImport("user32.dll")]
+        public static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetShellWindow();
+
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        /// <summary>找到资源管理器桌面真正的 SysListView32（Lume 隐藏图标时改的就是它的可见性）；找不到返回零。</summary>
+        public static IntPtr FindDesktopIconsList()
+        {
+            IntPtr shell = GetShellWindow();
+            if (shell == IntPtr.Zero) return IntPtr.Zero;
+            uint shellPid;
+            GetWindowThreadProcessId(shell, out shellPid);
+            if (shellPid == 0) return IntPtr.Zero;
+            IntPtr found = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr h, IntPtr lParam)
+            {
+                uint pid;
+                GetWindowThreadProcessId(h, out pid);
+                if (pid != shellPid) return true;
+                System.Text.StringBuilder cls = new System.Text.StringBuilder(32);
+                if (GetClassName(h, cls, cls.Capacity) == 0) return true;
+                string name = cls.ToString();
+                if (name != "Progman" && name != "WorkerW") return true;
+                IntPtr defView = FindWindowEx(h, IntPtr.Zero, "SHELLDLL_DefView", null);
+                if (defView == IntPtr.Zero) return true;
+                IntPtr list = FindWindowEx(defView, IntPtr.Zero, "SysListView32", null);
+                if (list == IntPtr.Zero) return true;
+                found = list;
+                return false;
+            }, IntPtr.Zero);
+            return found;
         }
     }
 
