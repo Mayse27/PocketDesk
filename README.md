@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.2-2ea44f.svg)](CHANGELOG.md)
 
-轻量的 Windows 桌面图标分区工具：在桌面上拖一个框，就得到一块半透明分区；把桌面图标拖进去，分区替你收着。
+轻量的 Windows 桌面图标分区工具（desktop icon organizer / fence）：在桌面上拖一个框，就得到一块半透明分区；把桌面图标拖进去，分区替你收着，拖动、排序、翻页与图标位置都会记下来。
 
-单文件 exe，不需要安装，不依赖 Stardock Fences，也不修改系统文件。
+单文件 exe，不需要安装、不常驻托盘、不写系统文件；任务管理器里约 3 MB 内存，MIT 开源。适合想把桌面图标整理干净，又不想为一套整理软件装驱动或开账号的人。
 
 ![实机演示：在壁纸桌面上用 PocketDesk 整理半透明分区里的图标](docs/demo/pocketdesk-demo.gif)
 
@@ -34,7 +34,7 @@
 | 程序本体 `PocketDesk.exe` | 212 KB（217,088 字节） |
 | 配置文件 `state.xml` + `state.xml.bak` | 约 14 KB（各 6,955 字节） |
 | 发布包 `PocketDesk-v1.0.2.zip` | 约 368 KB |
-| 解压后全部 29 个文件 | 703,419 字节（约 687 KB） |
+| 解压后全部 29 个文件 | 703,644 字节（约 687 KB） |
 | 运行内存（任务管理器「内存」列，专用工作集） | 约 3 MB；总工作集约 46–49 MB（含共享的 .NET 运行时与系统 DLL） |
 | CPU | 空闲 0%，启动 40 分钟累计 0.69 秒（事件驱动，无常驻轮询） |
 

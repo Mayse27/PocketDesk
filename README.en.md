@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.2-2ea44f.svg)](CHANGELOG.md)
 
-A lightweight Windows desktop icon fence tool: drag a box on your desktop to create a translucent fence, then drag desktop icons into it to keep them organized.
+A lightweight Windows desktop icon organizer (fence): drag a box on your desktop to create a translucent fence, then drag icons into it. Reordering, paging, and icon positions are all saved.
 
-Single-file executable. No installation, no dependency on Stardock Fences, no system file modifications.
+Single-file exe — no install, no tray icon, no system file changes, ~3 MB in Task Manager, MIT licensed. For anyone who wants a tidy desktop without drivers, accounts, or a background service.
 
 ![Live demo: organizing icons inside translucent PocketDesk fences on a wallpaper desktop](docs/demo/pocketdesk-demo.gif)
 
@@ -37,7 +37,7 @@ Measured on a real Windows machine while idle (5 fences + Control Center, .NET F
 | `PocketDesk.exe` | 212 KB (217,088 bytes) |
 | Config `state.xml` + `state.xml.bak` | ~14 KB (6,955 bytes each) |
 | Release archive `PocketDesk-v1.0.2.zip` | ~368 KB |
-| All files after extraction | 703,419 bytes (~687 KB) |
+| All files after extraction | 703,644 bytes (~687 KB) |
 | Memory (Task Manager "Memory" column, private working set) | ~3 MB; total working set ~46–49 MB (includes shared .NET runtime and system DLLs) |
 | CPU | 0% idle, 0.69 s total CPU time over 40 minutes after launch (event-driven, no polling loop) |
 
