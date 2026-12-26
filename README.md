@@ -1,5 +1,7 @@
 # PocketDesk · 口袋桌面
 
+中文 | [English](README.en.md)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.2-2ea44f.svg)](CHANGELOG.md)
 
@@ -32,7 +34,7 @@
 | 程序本体 `PocketDesk.exe` | 212 KB（217,088 字节） |
 | 配置文件 `state.xml` + `state.xml.bak` | 约 14 KB（各 6,955 字节） |
 | 发布包 `PocketDesk-v1.0.2.zip` | 约 368 KB |
-| 解压后全部 29 个文件 | 702,993 字节（约 686.5 KB） |
+| 解压后全部 29 个文件 | 703,027 字节（约 686.5 KB） |
 | 运行内存（工作集） | 约 45.6 MB，峰值 57.4 MB；私有内存 35.9 MB |
 | CPU | 空闲 0%，启动 40 分钟累计 0.69 秒（事件驱动，无常驻轮询） |
 
