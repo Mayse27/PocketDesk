@@ -7,10 +7,12 @@ namespace PocketDesk
 {
     internal static class IconLayoutEngine
     {
-        public const int GridTop = 44;      // 与 FenceForm.TitleHeight + 4 对齐
-        public const int CellW = 128;       // 与 FenceForm.CellW 对齐
-        public const int CellH = 120;       // 与 FenceForm.CellH 对齐
-        public const int PadX = 10;         // 与 FenceForm.PadX 对齐
+        // 分区网格尺寸的唯一来源；FenceForm 从这里取别名，改一处即同步全程序
+        public const int TitleHeight = 40;
+        public const int GridTop = TitleHeight + 4;
+        public const int CellW = 128;
+        public const int CellH = 120;
+        public const int PadX = 10;
         public const int BottomGap = 6;
         public const int PagerReserve = 24;
 

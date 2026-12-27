@@ -15,15 +15,15 @@ namespace PocketDesk
 {
     public class FenceForm : Form
     {
-        public const int TitleHeight = 40;
-        public const int GridTop = TitleHeight + 4;
+        public const int TitleHeight = IconLayoutEngine.TitleHeight;
+        public const int GridTop = IconLayoutEngine.GridTop;
         public const int MinWidth = 160;
         public const int MinHeight = 170;
-        private const int CellW = 128;
-        private const int CellH = 120;
+        private const int CellW = IconLayoutEngine.CellW;
+        private const int CellH = IconLayoutEngine.CellH;
         private const int IconPx = 72;
         private const int LabelH = 28;
-        private const int PadX = 10;
+        private const int PadX = IconLayoutEngine.PadX;
         private const float Radius = 14f;
         private const int SnapDistance = 10;
 

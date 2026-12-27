@@ -265,9 +265,9 @@ namespace PocketDesk
                     File.Move(tmp, StatePath);
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                LogBackendError("保存分区配置失败");
+                LogBackendError("保存分区配置失败: " + ex.GetType().Name + ": " + ex.Message);
             }
         }
 

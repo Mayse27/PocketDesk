@@ -64,7 +64,7 @@ namespace PocketDesk
 
         public int[] GetRuntimeId()
         {
-            return new int[] { AutomationInteropProvider.AppendRuntimeId, hwnd.ToInt32() };
+            return new int[] { AutomationInteropProvider.AppendRuntimeId, unchecked((int)(long)hwnd) };
         }
 
         public System.Windows.Rect BoundingRectangle
@@ -141,7 +141,7 @@ namespace PocketDesk
 
         public int[] GetRuntimeId()
         {
-            return new int[] { AutomationInteropProvider.AppendRuntimeId, hwnd.ToInt32(), index + 1 };
+            return new int[] { AutomationInteropProvider.AppendRuntimeId, unchecked((int)(long)hwnd), index + 1 };
         }
 
         public System.Windows.Rect BoundingRectangle
