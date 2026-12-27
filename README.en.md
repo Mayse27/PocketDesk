@@ -37,7 +37,7 @@ Measured on a real Windows machine while idle (5 fences + Control Center, .NET F
 | `PocketDesk.exe` | 212 KB (217,088 bytes) |
 | Config `state.xml` + `state.xml.bak` | ~14 KB (6,955 bytes each) |
 | Release archive `PocketDesk-v1.0.2.zip` | ~368 KB |
-| All files after extraction | 703,644 bytes (~687 KB) |
+| All files after extraction | 703,825 bytes (~687 KB) |
 | Memory (Task Manager "Memory" column, private working set) | ~3 MB; total working set ~46–49 MB (includes shared .NET runtime and system DLLs) |
 | CPU | 0% idle, 0.69 s total CPU time over 40 minutes after launch (event-driven, no polling loop) |
 
