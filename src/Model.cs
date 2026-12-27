@@ -151,6 +151,8 @@ namespace PocketDesk
         public bool IconSnap { get; set; }
         /// <summary>旧版自动分类开关字段，仅兼容已有 state.xml；现在分类只由主人点按钮手动触发，没有定时后台扫描。</summary>
         public bool AutoClassify { get; set; }
+        /// <summary>用户是否手动改过开机自动启动；为 false 时首次运行默认写入启动项。</summary>
+        public bool AutoStartChosen { get; set; }
         public List<ClassifyRule> Rules { get; set; }
         public List<FenceData> Fences { get; set; }
 
@@ -162,6 +164,7 @@ namespace PocketDesk
             WallpaperConfigPath = "";
             IconSnap = true;
             AutoClassify = false;
+            AutoStartChosen = false;
             Rules = new List<ClassifyRule>();
             Fences = new List<FenceData>();
         }

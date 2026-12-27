@@ -48,6 +48,7 @@ namespace PocketDesk
             manager.Changed += OnManagerChanged;
 
             BuildUi();
+            EnsureAutoStartDefault();
             ApplyAutoStartState();
             RefreshList();
             UpdateIconOpacityEditor();
@@ -785,6 +786,21 @@ namespace PocketDesk
             finally { loading = false; }
         }
 
+        /// <summary>首次运行默认开启开机自启；主人手动取消过就不再强行写回。</summary>
+        private void EnsureAutoStartDefault()
+        {
+            if (manager.State.AutoStartChosen || IsAutoStart()) return;
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKeyPath, true))
+                {
+                    if (k == null) return;
+                    k.SetValue(RunKeyName, "\"" + Application.ExecutablePath + "\" --tray");
+                }
+            }
+            catch { }
+        }
+
         private void SetAutoStart(bool on)
         {
             try
@@ -803,6 +819,8 @@ namespace PocketDesk
                         try { k.DeleteValue(RunKeyName, false); } catch { }
                     }
                 }
+                manager.State.AutoStartChosen = true;
+                manager.Save();
             }
             catch (Exception ex)
             {
