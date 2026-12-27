@@ -36,12 +36,12 @@ Measured on a real Windows machine while idle (5 fences + Control Center, .NET F
 | --- | --- |
 | `PocketDesk.exe` | 218 KB (222,720 bytes) |
 | Config `state.xml` + `state.xml.bak` | ~14 KB (6,955 bytes each) |
-| Release archive `PocketDesk-v1.0.2.zip` | ~356 KB |
-| All files after extraction | 703,848 bytes (~687 KB) |
+| Release archive `PocketDesk-v1.0.2.zip` | ~307 KB |
+| All files after extraction | 650,808 bytes (~636 KB) |
 | Memory (Task Manager "Memory" column, private working set) | ~3 MB; total working set ~46–49 MB (includes shared .NET runtime and system DLLs) |
 | CPU | 0% idle, 0.69 s total CPU time over 40 minutes after launch (event-driven, no polling loop) |
 
-The archive contains only what is needed to run or rebuild: the exe (218 KB), 19 C# source files (325 KB), the Control Center screenshot (52 KB), and icons/docs (~93 KB). The demo GIF above (2.07 MB) lives in the repository and is displayed directly by GitHub instead of being bundled, which cut the download from 2.33 MiB to ~356 KB.
+The archive contains only what is needed to run or rebuild: the exe (218 KB), 19 C# source files (325 KB), and icons/docs (~93 KB). The demo GIF above (2.07 MB) and Control Center screenshot live in the repository and is displayed directly by GitHub instead of being bundled, which cut the download from 2.33 MiB to ~307 KB.
 
 `PocketDesk Data\storage\` holds the files you dragged into fences — those are your original stored files, not program overhead (107.55 MB / 971 files in the test environment; removing or moving them does not affect the program). If Task Manager shows several GB of "virtual memory", that is virtual address space reserved by .NET, not actual physical usage.
 
