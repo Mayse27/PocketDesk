@@ -3,7 +3,7 @@
 中文 | [English](README.en.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.2-2ea44f.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.3-2ea44f.svg)](CHANGELOG.md)
 
 轻量的 Windows 桌面图标分区工具（desktop icon organizer / fence）：在桌面上拖一个框，就得到一块半透明分区；把桌面图标拖进去，分区替你收着，拖动、排序、翻页与图标位置都会记下来。
 
@@ -18,8 +18,8 @@
 
 <img src="docs/demo/control-center.png" width="380" alt="PocketDesk 口袋桌面控制中心实机截图">
 
-- **下载**：见 [Releases](https://github.com/Mayse27/PocketDesk/releases/latest)（`PocketDesk-v1.0.2.zip`，解压后用）
-- **当前版本**：`1.0.2`（见 [VERSION](VERSION) 与 [CHANGELOG.md](CHANGELOG.md)）
+- **下载**：见 [Releases](https://github.com/Mayse27/PocketDesk/releases/latest)（`PocketDesk-v1.0.3.zip`，解压后用）
+- **当前版本**：`1.0.3`（见 [VERSION](VERSION) 与 [CHANGELOG.md](CHANGELOG.md)）
 - **许可**：[MIT](LICENSE)
 
 > 运行时：Windows + .NET Framework 4.x（系统自带，无需另外安装）。本项目是一个纯 C# WinForms 程序，使用系统自带的 `csc.exe` 编译。
@@ -31,14 +31,14 @@
 
 | 项目 | 大小 |
 | --- | --- |
-| 程序本体 `PocketDesk.exe` | 218 KB（222,720 字节） |
+| 程序本体 `PocketDesk.exe` | 221 KB（226,304 字节） |
 | 配置文件 `state.xml` + `state.xml.bak` | 约 14 KB（各 6,955 字节） |
-| 发布包 `PocketDesk-v1.0.2.zip` | 约 307 KB |
-| 解压后全部 28 个文件 | 650,808 字节（约 636 KB） |
+| 发布包 `PocketDesk-v1.0.3.zip` | 约 312 KB |
+| 解压后全部 28 个文件 | 665,356 字节（约 650 KB） |
 | 运行内存（任务管理器「内存」列，专用工作集） | 约 3 MB；总工作集约 46–49 MB（含共享的 .NET 运行时与系统 DLL） |
 | CPU | 空闲 0%，启动 40 分钟累计 0.69 秒（事件驱动，无常驻轮询） |
 
-发行包只含运行和二次构建需要的东西：exe 218 KB、19 个 C# 源文件 325 KB、图标与文档等 93 KB。上方演示动图（2.07 MB）和控制中心截图都留在仓库里由 GitHub 页面展示，不塞进 zip；安装包因此从 2.33 MiB 降到约 307 KB。
+发行包只含运行和二次构建需要的东西：exe 221 KB、19 个 C# 源文件 334 KB、图标与文档等 95 KB。上方演示动图（2.07 MB）和控制中心截图都留在仓库里由 GitHub 页面展示，不塞进 zip；安装包因此从 2.33 MiB 降到约 312 KB。
 
 `PocketDesk Data\storage\` 中是你拖进分区的文件，属于被收纳的原文件，不算程序自身占用（测试环境为 107.55 MB / 971 个文件，清掉或挪走不影响程序运行）。任务管理器里若显示数 GB 的「虚拟内存」，那是 .NET 预留的虚拟地址空间，不是实际物理占用。
 
@@ -56,7 +56,7 @@
 
 ### 图标收纳
 - **拖进分区**：从桌面或资源管理器把文件、快捷方式、文件夹拖进分区，它们会被**移动到分区的收纳目录**，分区显示图标和名字。外部拖动始终可以接收；PocketDesk 分区之间的自家拖动会被单独识别，不会被当成外部投放而误删仍在收纳区里的原件。
-- **拖出 / 还原**：把分区里的图标拖到桌面或资源管理器，目标接收成功后分区里那份移除；如果中途又把图标拖回 PocketDesk 自己的窗口或拖到空白处取消，文件会安全留在原处，不会被误删。右键图标可「打开 / 还原到桌面 / 在资源管理器中显示 / 移到回收站…」；右键分区或控制中心可「全部还原到桌面」，重名自动编号、不覆盖。
+- **拖出 / 还原**：把分区里的图标拖出去时，PocketDesk 不自行删除原件，只认收纳区里的文件是否真的已经不在。同卷目标（例如 D 盘内的资源管理器窗口）完成移动、原件已移走时，分区条目同步移除；跨卷拖放（例如到 C 盘桌面）Windows 通常执行复制，原件与条目会安全保留，托盘会提示可右键图标选「还原到桌面」来移走原件、重名自动编号。拖到空白处取消、拖给不接收文件的软件、或拖回 PocketDesk 自己窗口，文件都留原处。右键图标还有「打开 / 还原到桌面 / 在资源管理器中显示 / 移到回收站…」；右键分区或控制中心可「全部还原到桌面」。
 - **受保护的原件**：公共桌面等普通权限移不动原件的快捷方式，会复制一份进分区并保留原件；还原时若原件还在，只清理副本。
 - **分页**：一页放不下时自动分页，左下角 `1 / N` 翻页条，点小三角或滚轮翻页；翻页条随背景透明度淡出。
 - **图标吸附与换位**：分区里图标默认按网格对齐；拖动时松手吸附到最近的格子，空格直接移过去，已经被别的图标占用就**两个图标互换位置**（满页也能调整顺序），双方的新位置一起写进配置保存。右键分区或控制中心可关闭「吸附对齐」：图标停在任意位置（同样会保存，只移动被拖的那个、不与别的图标互换），分区移动也不再吸附屏幕或其它分区边缘。
@@ -91,7 +91,7 @@
 
 ## 下载与安装
 
-1. 到 [Releases](https://github.com/Mayse27/PocketDesk/releases/latest) 下载 `PocketDesk-v1.0.2.zip` 并解压到普通目录（例如 `D:\Apps\PocketDesk\`）。
+1. 到 [Releases](https://github.com/Mayse27/PocketDesk/releases/latest) 下载 `PocketDesk-v1.0.3.zip` 并解压到普通目录（例如 `D:\Apps\PocketDesk\`）。
 2. 双击 `PocketDesk.exe` 打开控制中心；在桌面按 `Ctrl+Alt+N` 或点「画一个新分区」开始使用。
 3. 需要开机常驻时在控制中心勾选「开机自动启动」，或自行在 `Shell:startup` 放快捷方式并把参数设为 `--tray`（静默启动别名，不创建托盘图标）。
 
@@ -117,8 +117,8 @@ src\
   NativeText.cs        图标标题：系统 IconFont + ClearType + 阴影
   Native.cs            Win32 P/Invoke
   Ui.cs                共用字体、配色、圆角绘制
-  AssemblyInfo.cs      版本信息（1.0.2.0）
-  SelfTest.cs          无界面自测（44 项）
+  AssemblyInfo.cs      版本信息（1.0.3.0）
+  SelfTest.cs          无界面自测（48 项）
   IconLayout.cs        固定图标网格重排、删除后补位、吸附换位
 build.ps1              使用系统 csc.exe 编译
 app.ico / app.manifest 图标与 DPI manifest
@@ -148,11 +148,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 .\bin\PocketDesk.exe --selftest --datadir "$PWD\test-sandbox" --result "$PWD\selftest-result.txt"
 ```
 
-当前源码的 44 项自测全部通过（`RESULT: PASS pass=44 fail=0`）。自测覆盖：状态保存/恢复与 `.bak` 损坏恢复、路径穿越拦截、收纳与重名编号、文件夹收纳、跨卷取消/字节校验、还原与删除归还、规则匹配/手动触发的分类/刚写入跳过、透明度映射、标题空白保留、Wallpaper Engine 配置解析与单次同步、图标位置记录与吸附开关、满页拖拽互换与写回、外部拖动与自家拖动识别、删除后的自动补位、分区放大/缩小后的图标重排与写回等。
+当前源码的 48 项自测全部通过（`RESULT: PASS pass=48 fail=0`）。自测覆盖：状态保存/恢复与 `.bak` 损坏恢复、保存失败时返回 `false` 并记录原因和错误日志、拖出回执不删源（Copy/Move/取消/拖回自家均保留原件与条目，原件确已移走才撤条目）、路径穿越拦截、收纳与重名编号、文件夹收纳、跨卷取消/字节校验、还原与删除归还、规则匹配/手动触发的分类/刚写入跳过、透明度映射、标题空白保留、Wallpaper Engine 配置解析与单次同步、图标位置记录与吸附开关、满页拖拽互换与写回、外部拖动与自家拖动识别、删除后的自动补位、分区放大/缩小后的图标重排与写回等。
 
 ## 版本与发布
 
-- 版本号同时记录在 `VERSION`、`src\AssemblyInfo.cs`（程序集/文件版本 `1.0.2.0`）、`CHANGELOG.md`、Git tag（`v1.0.2`）和 GitHub Release。
+- 版本号同时记录在 `VERSION`、`src\AssemblyInfo.cs`（程序集/文件版本 `1.0.3.0`）、`CHANGELOG.md`、Git tag（`v1.0.3`）和 GitHub Release。
 - 发行包不包含运行时数据，只包含程序、源码、构建脚本与文档。
 
 ## 许可

@@ -571,6 +571,73 @@ namespace PocketDesk
                     && File.Exists(Path.Combine(mgr.StorageDirOf(targetFd), "fresh.rule"));
                 Check(ref pass, ref fail, log, "刚写入文件跳过，写完后下一轮再分类",
                     freshOk, "freshMoved=" + freshMoved + " stayed=" + stayed + " agedMoved=" + agedMoved);
+
+                // 40) state.xml 被占用时 Save 必须明确返回失败并留下原因，而不是假装成功
+                FenceData saveProbe = mgr.State.Fences[0];
+                string originalProbeTitle = saveProbe.Title;
+                saveProbe.Title = "保存失败探针";
+                bool saveFailedAsExpected = false;
+                bool noticeReturnedFalse = false;
+                string saveErr = "";
+                using (FileStream blocker = new FileStream(mgr.StatePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    saveFailedAsExpected = !mgr.Save();
+                    saveErr = mgr.LastSaveError ?? "";
+                    noticeReturnedFalse = !mgr.SaveWithNotice("修改分区设置");
+                }
+                bool errorLogged = false;
+                try
+                {
+                    string logPath = Path.Combine(dataDir, "pocketdesk-error.log");
+                    errorLogged = File.Exists(logPath) && File.ReadAllText(logPath).IndexOf("保存分区配置失败", StringComparison.Ordinal) >= 0;
+                }
+                catch { }
+                Check(ref pass, ref fail, log, "保存失败返回 false、LastSaveError 有原因且写入错误日志",
+                    saveFailedAsExpected && noticeReturnedFalse && saveErr.Length > 0 && errorLogged,
+                    "failed=" + saveFailedAsExpected + " notice=" + noticeReturnedFalse + " err=" + saveErr + " logged=" + errorLogged);
+
+                // 41) 占用解除后同一份内存状态能重试保存成功，清空失败原因并真正落盘
+                bool retrySaved = mgr.SaveWithNotice("修改分区设置");
+                FenceManager mSaveCheck = new FenceManager(dataDir);
+                FenceData savedProbe = mSaveCheck.State.Fences.Count > 0 ? mSaveCheck.State.Fences[0] : null;
+                bool diskHasNewTitle = savedProbe != null && savedProbe.Title == "保存失败探针";
+                Check(ref pass, ref fail, log, "解除占用后重试保存成功、LastSaveError 清空且新标题已落盘",
+                    retrySaved && mgr.LastSaveError == null && diskHasNewTitle,
+                    "saved=" + retrySaved + " err=" + (mgr.LastSaveError ?? "(null)") + " diskTitle=" + (savedProbe == null ? "?" : savedProbe.Title));
+                saveProbe.Title = originalProbeTitle;
+                mgr.Save();
+
+                // 42) 拖出回执只是目标意向：源文件还在时，Copy/Move/取消/拖回自家窗口都必须保留原件和条目
+                FenceData dragOutData = new FenceData();
+                dragOutData.Title = "拖出安全测试";
+                mgr.State.Fences.Add(dragOutData);
+                string dragStorage = mgr.StorageDirOf(dragOutData);
+                Directory.CreateDirectory(dragStorage);
+                string dragItem = "outside.txt";
+                string dragPath = Path.Combine(dragStorage, dragItem);
+                File.WriteAllText(dragPath, "still-safe-body");
+                dragOutData.Items.Add(dragItem);
+                DragOutDisposition copyResult = mgr.FinishItemDragOut(dragOutData, dragItem, dragPath, DragDropEffects.Copy, false);
+                DragOutDisposition moveAckResult = mgr.FinishItemDragOut(dragOutData, dragItem, dragPath, DragDropEffects.Move, false);
+                DragOutDisposition cancelResult = mgr.FinishItemDragOut(dragOutData, dragItem, dragPath, DragDropEffects.None, false);
+                DragOutDisposition ownReturnResult = mgr.FinishItemDragOut(dragOutData, dragItem, dragPath, DragDropEffects.Copy, true);
+                bool keptOnReceipt = copyResult == DragOutDisposition.AcceptedSourceKept
+                    && moveAckResult == DragOutDisposition.AcceptedSourceKept
+                    && cancelResult == DragOutDisposition.CancelledSourceKept
+                    && ownReturnResult == DragOutDisposition.CancelledSourceKept
+                    && dragOutData.Items.Contains(dragItem)
+                    && File.Exists(dragPath) && File.ReadAllText(dragPath) == "still-safe-body";
+                Check(ref pass, ref fail, log, "拖出回执不删源：源仍在时 Copy/Move/取消/拖回自家都保留原件和条目",
+                    keptOnReceipt, "copy=" + copyResult + " moveAck=" + moveAckResult + " cancel=" + cancelResult
+                    + " own=" + ownReturnResult + " item=" + dragOutData.Items.Contains(dragItem) + " file=" + File.Exists(dragPath));
+
+                // 43) 只有对象自己把原件移走（收纳区里已不存在）才撤条目
+                File.Delete(dragPath);
+                DragOutDisposition movedResult = mgr.FinishItemDragOut(dragOutData, dragItem, dragPath, DragDropEffects.Move, false);
+                Check(ref pass, ref fail, log, "拖出后原件确已被目标移走：才移除分区条目",
+                    movedResult == DragOutDisposition.MovedByTarget && !dragOutData.Items.Contains(dragItem)
+                    && !PathUtil.ExistsPath(dragPath),
+                    "result=" + movedResult + " item=" + dragOutData.Items.Contains(dragItem));
             }
             catch (Exception ex)
             {

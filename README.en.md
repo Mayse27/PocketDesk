@@ -3,7 +3,7 @@
 [中文](README.md) | English
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.2-2ea44f.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.3-2ea44f.svg)](CHANGELOG.md)
 
 A lightweight Windows desktop icon organizer (fence): drag a box on your desktop to create a translucent fence, then drag icons into it. Reordering, paging, and icon positions are all saved.
 
@@ -21,8 +21,8 @@ Fence list, background opacity, icon opacity, snap-to-grid, Start with Windows, 
 
 > The demo GIF and screenshot show the Chinese UI; the English equivalents of the controls are listed below.
 
-- **Download**: [Releases](https://github.com/Mayse27/PocketDesk/releases/latest) (`PocketDesk-v1.0.2.zip`, extract before use)
-- **Current version**: `1.0.2` (see [VERSION](VERSION) and [CHANGELOG.md](CHANGELOG.md))
+- **Download**: [Releases](https://github.com/Mayse27/PocketDesk/releases/latest) (`PocketDesk-v1.0.3.zip`, extract before use)
+- **Current version**: `1.0.3` (see [VERSION](VERSION) and [CHANGELOG.md](CHANGELOG.md))
 - **License**: [MIT](LICENSE)
 
 > Runtime: Windows + .NET Framework 4.x (built in, no extra install). Pure C# WinForms, compiled with the system's `csc.exe`.
@@ -34,14 +34,14 @@ Measured on a real Windows machine while idle (5 fences + Control Center, .NET F
 
 | Item | Size |
 | --- | --- |
-| `PocketDesk.exe` | 218 KB (222,720 bytes) |
+| `PocketDesk.exe` | 221 KB (226,304 bytes) |
 | Config `state.xml` + `state.xml.bak` | ~14 KB (6,955 bytes each) |
-| Release archive `PocketDesk-v1.0.2.zip` | ~307 KB |
-| All files after extraction | 650,808 bytes (~636 KB) |
+| Release archive `PocketDesk-v1.0.3.zip` | ~312 KB |
+| All files after extraction | 665,356 bytes (~650 KB) |
 | Memory (Task Manager "Memory" column, private working set) | ~3 MB; total working set ~46–49 MB (includes shared .NET runtime and system DLLs) |
 | CPU | 0% idle, 0.69 s total CPU time over 40 minutes after launch (event-driven, no polling loop) |
 
-The archive contains only what is needed to run or rebuild: the exe (218 KB), 19 C# source files (325 KB), and icons/docs (~93 KB). The demo GIF above (2.07 MB) and Control Center screenshot live in the repository and is displayed directly by GitHub instead of being bundled, which cut the download from 2.33 MiB to ~307 KB.
+The archive contains only what is needed to run or rebuild: the exe (221 KB), 19 C# source files (334 KB), and icons/docs (~95 KB). The demo GIF above (2.07 MB) and Control Center screenshot live in the repository and is displayed directly by GitHub instead of being bundled, which cut the download from 2.33 MiB to ~312 KB.
 
 `PocketDesk Data\storage\` holds the files you dragged into fences — those are your original stored files, not program overhead (107.55 MB / 971 files in the test environment; removing or moving them does not affect the program). If Task Manager shows several GB of "virtual memory", that is virtual address space reserved by .NET, not actual physical usage.
 
@@ -59,7 +59,7 @@ Task Manager's **Processes** tab ("Memory" column) counts only the **private wor
 
 ### Icon storage
 - **Drag into a fence**: drag files, shortcuts, or folders from the desktop or Explorer into a fence; they are **moved into the fence's storage directory** and shown with their icon and name. External drops are always accepted; drags between PocketDesk fences are recognized as internal moves so the originals are not accidentally deleted.
-- **Drag out / restore**: dragging an icon out to the desktop or Explorer removes the copy inside the fence once the target accepts it. If you drag an icon back into a PocketDesk window or cancel on empty space, the file stays safely in place. Right-click an icon for "打开 / 还原到桌面 / 在资源管理器中显示 / 移到回收站…" (Open / Restore to desktop / Show in Explorer / Move to Recycle Bin…); right-click a fence or Control Center for "全部还原到桌面" (Restore all to desktop), with automatic numbering on name collisions and no overwrites.
+- **Drag out / restore**: PocketDesk never deletes the stored original on its own when you drag an icon out. It only removes the item when the original is actually gone from the fence storage. A same-volume target (for example, an Explorer window on drive D) that completes the move removes the source, so the item disappears from the fence. Cross-volume drops (for example, to the desktop on drive C) usually copy; the original file and its item stay safely in the fence, and a tray notice points to right-click "还原到桌面" (Restore to desktop) to move the original out with collision-safe naming. Cancelling on empty space, dropping onto software that does not accept files, or dragging back into a PocketDesk window leaves the file untouched. Right-click an icon for "打开 / 还原到桌面 / 在资源管理器中显示 / 移到回收站…" (Open / Restore to desktop / Show in Explorer / Move to Recycle Bin…); right-click a fence or Control Center for "全部还原到桌面" (Restore all to desktop).
 - **Protected originals**: shortcuts on the public desktop whose originals cannot be moved due to permissions are copied into the fence with the original left intact; on restore, only the copy is cleaned up if the original still exists.
 - **Paging**: when a page fills up, additional pages are created automatically; use the `1 / N` pager at the bottom-left, click the arrows, or scroll to switch pages. The pager fades out with the background opacity.
 - **Snap and swap**: icons snap to the nearest grid cell when dropped in an empty slot; dropping onto an occupied slot **swaps the two icons** (even on a full page), and both new positions are saved to config. Right-click a fence or Control Center to turn off "吸附对齐" (Snap to grid): icons stay wherever you drop them and are still saved (only the dragged icon moves, no swap), and fences no longer snap to screen or fence edges.
@@ -94,7 +94,7 @@ Task Manager's **Processes** tab ("Memory" column) counts only the **private wor
 
 ## Download and installation
 
-1. Download `PocketDesk-v1.0.2.zip` from [Releases](https://github.com/Mayse27/PocketDesk/releases/latest) and extract it to a normal folder (e.g. `D:\Apps\PocketDesk\`).
+1. Download `PocketDesk-v1.0.3.zip` from [Releases](https://github.com/Mayse27/PocketDesk/releases/latest) and extract it to a normal folder (e.g. `D:\Apps\PocketDesk\`).
 2. Double-click `PocketDesk.exe` to open Control Center; press `Ctrl+Alt+N` on the desktop or click "画一个新分区" (Draw a new fence) to start.
 3. For automatic start at sign-in, enable "开机自动启动" (Start with Windows) in Control Center, or put a shortcut in `Shell:startup` with the `--tray` argument (silent-start alias; does not create a tray icon).
 
@@ -120,8 +120,8 @@ src\
   NativeText.cs         Icon labels: system IconFont + ClearType + shadow
   Native.cs             Win32 P/Invoke
   Ui.cs                 Shared fonts, colors, rounded-rectangle drawing
-  AssemblyInfo.cs       Version info (1.0.2.0)
-  SelfTest.cs           Headless self-tests (44 checks)
+  AssemblyInfo.cs       Version info (1.0.3.0)
+  SelfTest.cs           Headless self-tests (48 checks)
   IconLayout.cs         Fixed icon grid reflow, gap compaction, snap-and-swap
 build.ps1               Builds with the system csc.exe
 app.ico / app.manifest  Icon and DPI manifest
@@ -151,11 +151,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 .\bin\PocketDesk.exe --selftest --datadir "$PWD\test-sandbox" --result "$PWD\selftest-result.txt"
 ```
 
-All 44 self-tests pass on the current source (`RESULT: PASS pass=44 fail=0`). Coverage includes state save/restore and `.bak` corruption recovery, path-traversal rejection, store and collision numbering, folder storage, cross-volume cancel/byte verification, restore and delete-return, rule matching / manual classification / freshly-written skip, opacity mapping, blank title preservation, Wallpaper Engine config parsing and one-shot sync, icon position persistence and snap toggle, full-page drag swap and write-back, external vs. internal drag recognition, automatic gap compaction after deletion, and fence resize icon reflow and write-back.
+All 48 self-tests pass on the current source (`RESULT: PASS pass=48 fail=0`). Coverage includes state save/restore and `.bak` corruption recovery, explicit save-failure reporting with error details and log output, drag-out safety (Copy/Move/cancel/own-window returns keep both original and item; the item is removed only once the original is truly moved away), path-traversal rejection, store and collision numbering, folder storage, cross-volume cancel/byte verification, restore and delete-return, rule matching / manual classification / freshly-written skip, opacity mapping, blank title preservation, Wallpaper Engine config parsing and one-shot sync, icon position persistence and snap toggle, full-page drag swap and write-back, external vs. internal drag recognition, automatic gap compaction after deletion, and fence resize icon reflow and write-back.
 
 ## Versioning and releases
 
-- The version is recorded in `VERSION`, `src\AssemblyInfo.cs` (assembly/file version `1.0.2.0`), `CHANGELOG.md`, the Git tag (`v1.0.2`), and the GitHub Release.
+- The version is recorded in `VERSION`, `src\AssemblyInfo.cs` (assembly/file version `1.0.3.0`), `CHANGELOG.md`, the Git tag (`v1.0.3`), and the GitHub Release.
 - The release archive contains no runtime data — only the program, source, build script, and documentation.
 
 ## License

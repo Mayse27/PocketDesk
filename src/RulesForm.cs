@@ -111,7 +111,7 @@ namespace PocketDesk
             btnRun.Click += delegate
             {
                 CommitEdit();
-                manager.Save();
+                manager.SaveWithNotice("保存自动分类规则");
                 List<string> log = new List<string>();
                 int n = Classifier.RunOnce(manager, log);
                 MessageBox.Show(n == 0
@@ -120,7 +120,7 @@ namespace PocketDesk
                     "分类结果", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
             btnClose = MakeBtn("保存并关闭", 558, 464, 138, 42, false);
-            btnClose.Click += delegate { CommitEdit(); manager.Save(); Close(); };
+            btnClose.Click += delegate { CommitEdit(); manager.SaveWithNotice("保存自动分类规则"); Close(); };
             Controls.Add(btnRun); Controls.Add(btnClose);
 
             LoadFenceOptions();
@@ -247,7 +247,7 @@ namespace PocketDesk
             r.FenceId = manager.State.Fences[0].Id;
             r.Enabled = false; // 新规则默认不启用，填完条件再开
             manager.State.Rules.Add(r);
-            manager.Save();
+            manager.SaveWithNotice("新增分类规则");
             RefreshList();
             txtExt.Focus();
         }
@@ -257,7 +257,7 @@ namespace PocketDesk
             int i = lst.SelectedIndex;
             if (i < 0 || i >= manager.State.Rules.Count) return;
             manager.State.Rules.RemoveAt(i);
-            manager.Save();
+            manager.SaveWithNotice("删除分类规则");
             RefreshList();
         }
     }

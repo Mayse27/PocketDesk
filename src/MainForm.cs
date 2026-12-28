@@ -753,7 +753,7 @@ namespace PocketDesk
             if (loading) return;
             FenceData d = CurrentData();
             if (d == null) return;
-            manager.Save();
+            manager.SaveWithNotice("调整背景透明度");
             manager.RaiseChanged();
         }
 
@@ -820,7 +820,7 @@ namespace PocketDesk
                     }
                 }
                 manager.State.AutoStartChosen = true;
-                manager.Save();
+                manager.SaveWithNotice("设置开机自动启动");
             }
             catch (Exception ex)
             {
@@ -835,7 +835,7 @@ namespace PocketDesk
         {
             if (realExit) return;
             realExit = true;
-            try { manager.Save(); } catch { }
+            manager.SaveWithNotice("退出前的设置");
             try
             {
                 if (tray != null)

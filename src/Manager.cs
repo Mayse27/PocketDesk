@@ -11,6 +11,14 @@ using Microsoft.VisualBasic.FileIO;
 
 namespace PocketDesk
 {
+    /// <summary>一次从分区拖出结束后的安全判定，只看收纳区里的原件是否真的不在了。</summary>
+    internal enum DragOutDisposition
+    {
+        CancelledSourceKept,        // 取消、目标不收，或回到了自己的分区
+        AcceptedSourceKept,         // 外部目标接受了，但收纳区里的原件仍在（例如跨卷复制）
+        MovedByTarget               // 原件确实已被目标移走
+    }
+
     public class FenceManager
     {
         public readonly string DataDir;
@@ -51,6 +59,9 @@ namespace PocketDesk
         private int iconOpacity = IconOpacitySync.FullOpacity;
         private string iconOpacityStatus = "图标透明度：还没从 Wallpaper Engine 同步过。";
         private bool iconOpacityFromWallpaper = false;
+        private string lastSaveError = null;
+        /// <summary>最近一次 Save 失败的原因；保存成功后清空。界面可据此判断是否需要提示用户。</summary>
+        public string LastSaveError { get { return lastSaveError; } }
 
         /// <summary>分区里图标和名字的不透明度（0–100）。独立设置：启动时或点按钮时从 Wallpaper Engine 读一次，平时不轮询。</summary>
         public int IconOpacity { get { return iconOpacity; } }
@@ -63,7 +74,7 @@ namespace PocketDesk
         {
             if (State.IconSnap == enabled) return;
             State.IconSnap = enabled;
-            Save();
+            SaveWithNotice("切换吸附对齐");
             RaiseChanged();
         }
 
@@ -237,7 +248,8 @@ namespace PocketDesk
             }
         }
 
-        public void Save()
+        /// <summary>把内存里的配置原子写入 state.xml。返回是否保存成功，失败原因见 LastSaveError。</summary>
+        public bool Save()
         {
             try
             {
@@ -264,11 +276,34 @@ namespace PocketDesk
                 {
                     File.Move(tmp, StatePath);
                 }
+                lastSaveError = null;
+                return true;
             }
             catch (Exception ex)
             {
-                LogBackendError("保存分区配置失败: " + ex.GetType().Name + ": " + ex.Message);
+                lastSaveError = ex.GetType().Name + ": " + ex.Message;
+                LogBackendError("保存分区配置失败: " + lastSaveError);
+                return false;
             }
+        }
+
+        /// <summary>
+        /// 面向用户操作的保存：失败时写明这次是什么操作没保存下来，并让用户选择重试。
+        /// 自动整理、启动恢复这类后台保存仍直接调用 Save()，避免打扰。Headless 自测不弹窗口，直接返回 false。
+        /// </summary>
+        public bool SaveWithNotice(string action)
+        {
+            if (Save()) return true;
+            if (Headless) return false;
+            string err = lastSaveError ?? "未知错误";
+            string what = string.IsNullOrEmpty(action) ? "刚才的改动" : action;
+            DialogResult r = MessageBox.Show(
+                "「" + what + "」已经生效，但没能写入配置文件。\n重启 PocketDesk 后，这项改动可能会丢失。\n\n" +
+                "原因：" + err + "\n\n" +
+                "点「重试」再保存一次；点「取消」放弃这次保存。\n配置文件位置：" + StatePath,
+                "PocketDesk · 配置没有保存成功", MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning);
+            if (r == DialogResult.Retry) return Save();
+            return false;
         }
 
         private void LogBackendError(string what)
@@ -585,7 +620,7 @@ namespace PocketDesk
         /// <summary>滑块松开鼠标时把当前图标透明度落盘。</summary>
         public void SaveIconOpacitySettings()
         {
-            Save();
+            SaveWithNotice("调整图标透明度");
         }
 
         /// <summary>
@@ -604,7 +639,7 @@ namespace PocketDesk
                 State.WallpaperConfigPath = cfg;
                 iconOpacityFromWallpaper = true;
                 iconOpacityStatus = "已从 Wallpaper Engine 同步为 " + pct + "%（只读这一次，之后不会自动刷新）。";
-                Save();
+                SaveWithNotice("同步 Wallpaper 图标透明度");
             }
             else
             {
@@ -682,7 +717,7 @@ namespace PocketDesk
                 f.Hide();
                 fencesHiddenByDesktopIcons.Add(d.Id);
             }
-            Save();
+            SaveWithNotice("画新分区");
             RaiseChanged();
             return d;
         }
@@ -690,7 +725,7 @@ namespace PocketDesk
         /// <summary>分区窗口里改了名字/颜色/透明度/锁定时调用。</summary>
         public void ApplyStyleChange(FenceData data)
         {
-            Save();
+            SaveWithNotice("修改分区设置");
             RefreshFence(data);
             RaiseChanged();
         }
@@ -835,7 +870,7 @@ namespace PocketDesk
 
             if (ok > 0)
             {
-                Save();
+                SaveWithNotice("收纳图标");
                 if (form != null) form.RefreshAfterStorageChange();
                 RaiseChanged();
             }
@@ -919,10 +954,10 @@ namespace PocketDesk
             try
             {
                 RestoreOne(data, item);
-                Save();
+                bool saved = SaveWithNotice("还原图标到桌面");
                 RefreshFence(data);
                 RaiseChanged();
-                return true;
+                return saved;
             }
             catch (Exception ex)
             {
@@ -937,13 +972,39 @@ namespace PocketDesk
             data.Items.Remove(item);
             RemoveOriginRecord(data, item);
             data.RemoveIconPosition(item);
-            Save();
+            SaveWithNotice("把图标移出分区");
             RefreshFence(data);
             RaiseChanged();
+        }
+        internal static DragOutDisposition DecideDragOut(bool sourceStillExists, DragDropEffects effect, bool returnedToOwnFence)
+        {
+            if (!sourceStillExists) return DragOutDisposition.MovedByTarget;
+            if (effect != DragDropEffects.None && !returnedToOwnFence) return DragOutDisposition.AcceptedSourceKept;
+            return DragOutDisposition.CancelledSourceKept;
+        }
+
+        /// <summary>
+        /// 判定拖出结果并更新记录；这里绝不删除收纳区里的文件。
+        /// DragDropEffects 只是目标意向回执，不是落盘完成证明。只有目标已经自己把原件移走
+        /// （PathUtil.ExistsPath(src) 为 false）才移除条目；跨卷复制等原件仍在，保留条目并提示。
+        /// </summary>
+        internal DragOutDisposition FinishItemDragOut(FenceData data, string item, string src, DragDropEffects effect, bool returnedToOwnFence)
+        {
+            DragOutDisposition outcome = DecideDragOut(PathUtil.ExistsPath(src), effect, returnedToOwnFence);
+            if (outcome == DragOutDisposition.MovedByTarget)
+                NotifyItemMovedOut(data, item);
+            else if (outcome == DragOutDisposition.AcceptedSourceKept)
+                Notify("分区里的原件先保留", "目标已接收一份，要移走分区里这份，请右键图标选「还原到桌面」。");
+            return outcome;
         }
 
         /// <summary>把分区里全部条目还回桌面，返回失败个数。</summary>
         public int RestoreAllItems(FenceData data)
+        {
+            return RestoreAllItems(data, true);
+        }
+
+        private int RestoreAllItems(FenceData data, bool notifySave)
         {
             int fail = 0;
             string firstErr = "";
@@ -960,7 +1021,8 @@ namespace PocketDesk
                     if (firstErr.Length == 0) firstErr = item + "：" + ex.Message;
                 }
             }
-            Save();
+            if (notifySave) SaveWithNotice("还原分区里的图标到桌面");
+            else Save();
             RefreshFence(data);
             RaiseChanged();
             if (fail > 0)
@@ -977,7 +1039,7 @@ namespace PocketDesk
             int fail = 0;
             List<FenceData> snapshot = new List<FenceData>(State.Fences);
             foreach (FenceData d in snapshot)
-                fail += RestoreAllItems(d);
+                fail += RestoreAllItems(d, false);
             if (fail > 0) return fail;
 
             foreach (FenceData d in snapshot)
@@ -997,9 +1059,9 @@ namespace PocketDesk
                 catch { }
             }
             State.Fences.Clear();
-            Save();
+            bool saved = SaveWithNotice("还原所有分区并退出");
             RaiseChanged();
-            return 0;
+            return saved ? 0 : 1;
         }
 
         public void AskRestoreAll(FenceData data)
@@ -1025,7 +1087,7 @@ namespace PocketDesk
         {
             if (data.Items != null && data.Items.Count > 0)
             {
-                int fail = RestoreAllItems(data);
+                int fail = RestoreAllItems(data, false);
                 if (fail > 0) return false;
             }
             FenceForm f;
@@ -1035,7 +1097,7 @@ namespace PocketDesk
                 try { f.Close(); f.Dispose(); } catch { }
             }
             State.Fences.Remove(data);
-            Save();
+            bool saved = SaveWithNotice("删除分区");
             try
             {
                 string storage = StorageDirOf(data);
@@ -1044,7 +1106,7 @@ namespace PocketDesk
             }
             catch { }
             RaiseChanged();
-            return true;
+            return saved;
         }
 
         public void RecycleItem(FenceData data, string item)
@@ -1056,7 +1118,7 @@ namespace PocketDesk
                 data.Items.Remove(item);
                 RemoveOriginRecord(data, item);
                 data.RemoveIconPosition(item);
-                Save(); RefreshFence(data); RaiseChanged();
+                SaveWithNotice("移除已经不存在的图标记录"); RefreshFence(data); RaiseChanged();
                 return;
             }
             if (Headless) return;
@@ -1076,7 +1138,7 @@ namespace PocketDesk
                 data.Items.Remove(item);
                 RemoveOriginRecord(data, item);
                 data.RemoveIconPosition(item);
-                Save();
+                SaveWithNotice("把图标移到回收站");
                 RefreshFence(data);
                 RaiseChanged();
             }

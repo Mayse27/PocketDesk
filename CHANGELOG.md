@@ -2,6 +2,13 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.3] - 2026-12-28
+
+### 改进
+- **保存失败会明确告知并可重试**：`FenceManager.Save()` 现在返回 `bool` 并保留 `LastSaveError`；重命名、改颜色/透明度、锁定、拖动分区或图标、收纳/还原/移出图标、删除分区、分类规则、开机自启等用户操作若写盘失败，会弹出「配置没有保存成功」并写明是哪项操作和失败原因，可就地重试，不再只写日志、界面却像保存成功。
+- **拖出分区不再自行删除源文件**：拖放结束后不再依据 `DoDragDrop` 返回的 Copy/Move 回执删除收纳区原件。只有目标自己已经把原件移走（收纳区里已不存在）才撤掉条目；跨卷复制等源仍存在的场景，条目和原件都保留，并提示可用右键「还原到桌面」安全移出。取消、拖到不收文件的软件、拖回 PocketDesk 自家窗口都不会碰原件。
+- **无界面自测增至 48 项**：覆盖 state.xml 被占用时 `Save()` 返回 false、记录原因并写日志，解除占用后重试成功，以及拖出回执为 Copy/Move/取消/拖回自家时保留原件和条目、原件确已移走才撤条目。
+
 ## [1.0.2] - 2026-12-26
 
 ### 新增
@@ -49,3 +56,4 @@
 [1.0.0]: https://github.com/Mayse27/PocketDesk/releases/tag/v1.0.0
 [1.0.1]: https://github.com/Mayse27/PocketDesk/releases/tag/v1.0.1
 [1.0.2]: https://github.com/Mayse27/PocketDesk/releases/tag/v1.0.2
+[1.0.3]: https://github.com/Mayse27/PocketDesk/releases/tag/v1.0.3

@@ -1092,7 +1092,7 @@ namespace PocketDesk
             }
         }
 
-        /// <summary>把分区里的条目作为文件拖出去；目标移动了文件（原件不在了）就同步移除条目。</summary>
+        /// <summary>把分区里的条目作为文件交给 OLE 目标；绝不根据拖放回执自行删源，只有原件确实被目标移走才撤条目。</summary>
         private void BeginItemDragOut()
         {
             if (draggingOut || pressItemIndex < 0 || pressItemIndex >= hits.Count) return;
@@ -1130,17 +1130,10 @@ namespace PocketDesk
                 Cursor = Cursors.Default;
                 try
                 {
-                    if (!PathUtil.ExistsPath(src)) manager.NotifyItemMovedOut(Data, name);
-                    else if (effect != DragDropEffects.None && !ownDragReturnSeen)
-                    {
-                        // 跨盘拖到桌面/资源管理器时，Windows 默认按「复制」办：目标已拿到文件，源还留着。
-                        // 分区里拖出来对用户来说就是「拿走」，所以目标端成功后，把分区里的这份源删掉并撤掉条目。
-                        // 只有拖放真的被外部目标接受（effect 非 None）才删。拖到自己窗口时 OnWndDragOver 返回 None，
-                        // 同时记下 ownDragReturnSeen 作为双保险：绝不在文件仍属于收纳区时永久删除原件。
-                        PathUtil.DeletePath(src);
-                        manager.NotifyItemMovedOut(Data, name);
-                    }
-                    else Redraw();
+                    // effect 只是目标回执，不是写入成功证明。这里只判定与提示，不删除收纳区里的原件：
+                    // 同卷目标自己移走时 src 已不存在，撤掉条目；跨卷默认复制时 src 还在，条目与原件都保留。
+                    manager.FinishItemDragOut(Data, name, src, effect, ownDragReturnSeen);
+                    Redraw();
                 }
                 catch { Redraw(); }
             }
@@ -1263,7 +1256,7 @@ namespace PocketDesk
                         // 用户亲手拖到空位/换了顺序：这是有意摆放，保留空格，不在下次启动时擅自压紧。
                         Data.IconLayoutCustom = true;
                     }
-                    manager.Save();
+                    manager.SaveWithNotice("保存图标位置");
                 }
                 Redraw();
                 return;
@@ -1276,7 +1269,7 @@ namespace PocketDesk
             {
                 Data.X = x; Data.Y = y; Data.Width = w; Data.Height = h;
                 if (w != startW || h != startH) NormalizePinnedLayoutIfNeeded();
-                manager.Save();
+                manager.SaveWithNotice("保存分区位置和大小");
             }
             Cursor = Cursors.Default;
             // 鼠标可能还停在窗口上，重算一次 hover
